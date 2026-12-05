@@ -15,13 +15,14 @@ namespace CyanPreview
         public int schema = 2, controllerPid;
         public ClimbingMode climbingMode = ClimbingMode.EdgesAndBackgrounds;
         public string id, cache;
+        public string language="en";
         public string species="cyan";
         public const float DefaultScale = 1.2f;
         public float scale = DefaultScale;
         public bool sound = true;
         public int vocalizeRequest, feedRequest, cancelFeedRequest, scuffleRequest;
         public string scuffleFirst, scuffleSecond, vocalizePetKey;
-        public bool paused;
+        public bool paused, muteAll;
         public bool allowFighting;
         public bool showAttentionLabels=true;
         public DesktopPetConfiguration[] pets;
@@ -186,7 +187,7 @@ namespace CyanPreview
         DesktopSettings LoadSettings()
         {
             var value=JsonUtility.FromJson<DesktopSettings>(File.ReadAllText(settingsFile));
-            if(value==null) throw new InvalidDataException("Missing desktop settings."); value.Validate(); return value;
+            if(value==null) throw new InvalidDataException("Missing desktop settings."); value.Validate(); Localization.SetLanguage(value.language); return value;
         }
         void SyncPets(bool displayChanged)
         {
@@ -212,7 +213,7 @@ namespace CyanPreview
                     foodView.Show(false,Vector2.zero); food.Remove(p.Config.key,Clamp(p.WorldMouth));
                     if(pointerPet==p) CancelPointer(); p.Rebuild(config,Bounds,Clamp(p.WorldPosition)); scuffles.Clear();
                 }
-                p.Configure(config,settings.paused);
+                p.Configure(config,settings.paused,settings.muteAll);
             }
             cameraView.orthographicSize=native.WorkArea.height/2;
             if(displayChanged) CancelFeeding();

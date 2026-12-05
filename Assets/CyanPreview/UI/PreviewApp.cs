@@ -31,10 +31,10 @@ namespace CyanPreview
         string detectionInput;
         bool initialized;
         string StartBlocker => GameInstallation.StartBlocker(Ready, importer!=null, Application.isEditor, !string.IsNullOrEmpty(error))
-            ?? (id!=appliedId ? "Apply your appearance ID before starting the pet." : null);
+            ?? (id!=appliedId ? Localization.Text("Apply your appearance ID before starting the pet.") : null);
         Process importer;
         Task<string> importerOutput, importerError;
-        float phase, depth=.7f, desktopScale=DesktopSettings.DefaultScale, previewClock;
+        float phase, depth, desktopScale=DesktopSettings.DefaultScale, previewClock;
         bool animate=true, desktopClicks, desktopSounds=true, desktopRoam=true, autonomousJumps=true;
         bool advancedOpen;
         int desktopVocalizeRequest;
@@ -62,24 +62,26 @@ namespace CyanPreview
                 }
                 catch(Exception e) { migrationFailed=true; error="Your existing settings could not be imported. They have not been changed. "+e.Message; return; }
             }
+            Localization.Load();
+            Input.imeCompositionMode=IMECompositionMode.On;
             Application.runInBackground=true;
             QualitySettings.vSyncCount=0; Application.targetFrameRate=60;
             if (!Application.isEditor)
-                Screen.SetResolution(Mathf.Min(540,Display.main.systemWidth),Mathf.Min(840,Display.main.systemHeight-80),FullScreenMode.Windowed);
+                Screen.SetResolution(Mathf.Min(Mathf.RoundToInt(1120*Mathf.Clamp(Screen.dpi/96f,1,2)),Display.main.systemWidth-24),Mathf.Min(Mathf.RoundToInt(840*Mathf.Clamp(Screen.dpi/96f,1,2)),Display.main.systemHeight-80),FullScreenMode.Windowed);
             backgroundCamera=new GameObject("Background camera").AddComponent<Camera>();
             backgroundCamera.depth=-10; backgroundCamera.cullingMask=0;
             backgroundCamera.clearFlags=CameraClearFlags.SolidColor; backgroundCamera.backgroundColor=PanelTheme.Background;
             previewCamera=new GameObject("Preview camera").AddComponent<Camera>();
-            previewCamera.orthographic=true; previewCamera.orthographicSize=48;
+            previewCamera.orthographic=true; previewCamera.orthographicSize=72;
             previewCamera.transform.position=new Vector3(-35,0,-10);
             previewCamera.clearFlags=CameraClearFlags.SolidColor;
             previewCamera.backgroundColor=new Color(.10f,.14f,.165f);
-            previewTexture=new RenderTexture(768,240,16,RenderTextureFormat.ARGB32) {name="Companion preview",filterMode=FilterMode.Bilinear};
+            previewTexture=new RenderTexture(1024,640,16,RenderTextureFormat.ARGB32) {name="Companion preview",filterMode=FilterMode.Bilinear};
             previewTexture.Create(); previewCamera.targetTexture=previewTexture;
             cache=PlayerPrefs.GetString("ReferenceCache",Path.Combine(Path.GetDirectoryName(Application.dataPath),"local-data"));
             id=PlayerPrefs.GetString("LastId","12345");
             var preferences=CompanionPreferences.Read(PlayerPrefs.GetString(PreferencesKey,""),out preferenceWarning);
-            gameFolder=preferences.gameFolder; desktopScale=preferences.scale; desktopClimbingMode=preferences.climbingMode;
+            muteAll=preferences.muteAll; gameFolder=preferences.gameFolder; desktopScale=preferences.scale; desktopClimbingMode=preferences.climbingMode;
             desktopClicks=preferences.clickToExplore; desktopSounds=preferences.sound; desktopRoam=preferences.roam; autonomousJumps=preferences.jumps;
             showAttentionLabels=PlayerPrefs.GetInt(AttentionLabelsKey,1)!=0;
             InitializePresets(preferences);
@@ -93,7 +95,7 @@ namespace CyanPreview
         {
             try
             {
-                if(reference != null) throw new InvalidOperationException("Restart the app to change reference installations.");
+                if(reference != null) throw new InvalidOperationException(Localization.Text("Restart the app to change reference installations."));
                 context?.Dispose(); context=null; context=new ReferenceContext(cache); reference=context.CreatePet(presets?.Data.Current.species??"cyan");
                 PlayerPrefs.SetString("ReferenceCache",cache); Generate();
             }
@@ -107,7 +109,7 @@ namespace CyanPreview
                 {
                     SavePreset(); SelectPreset(PetSelection.Create(presets.Data,selectedSpecies,id,CurrentPreferences())); return;
                 }
-                reference.Generate(id); phase=0; RefreshPreview();
+                reference.Generate(id); phase=0; depth=0; framedPreview=null; RefreshPreview();
                 status=reference.Identity+"  ·  "+reference.Species.DisplayName+"  ·  "+reference.Manifest.gameVersion;
                 error=null; appliedId=id; PlayerPrefs.SetString("LastId",id); PlayerPrefs.Save();
             }
@@ -115,8 +117,10 @@ namespace CyanPreview
         }
         void RefreshPreview()
         {
-            var shown=selectionPreview??reference;
+            var shown=ShownPreview;
             shown.Pose(phase,depth); shown.Draw(); view.Refresh(shown);
+            if(framedPreview!=shown)
+            { previewBounds=view.VisibleBounds(); framedPreview=shown; }
         }
         void Fail(Exception e) { error=e.Message; Debug.LogException(e); }
         DesktopSettings PrimaryConfiguration() => new DesktopSettings {id=reference.Identity,species=reference.Species.Id,cache=cache,scale=desktopScale,
@@ -127,9 +131,9 @@ namespace CyanPreview
             try
             {
                 tray=new WindowsTray();
-                if(!tray.Available) trayWarning="The tray is unavailable. Closing this window will quit Lizor.";
+                if(!tray.Available) trayWarning=Localization.Text("The tray is unavailable. Closing this window will quit Lizor.");
             }
-            catch(Exception e) { trayWarning="The tray is unavailable: "+e.Message; }
+            catch(Exception e) { trayWarning=Localization.Text("The tray is unavailable: ")+e.Message; }
         }
         void QuitApp()
         {
@@ -141,14 +145,14 @@ namespace CyanPreview
         {
             trayState.Sync(desktop.Active);
             if(tray==null) return;
-            tray.UpdateState(desktop.Active,trayState.Paused,desktopSounds);
+            tray.UpdateState(desktop.Active,trayState.Paused,!muteAll);
             while(tray.TryRead(out var action))
             {
                 switch(action)
                 {
-                    case TrayAction.Settings: tray.ShowSettings(); break;
+                    case TrayAction.Settings: applicationSettings=true; tray.ShowSettings(); break;
                     case TrayAction.PauseResume: trayState.TogglePause(desktop.Active); break;
-                    case TrayAction.Sound: desktopSounds=!desktopSounds; SavePreferences(); break;
+                    case TrayAction.Sound: muteAll=!muteAll; SavePreferences(); break;
                     case TrayAction.StopPet: desktop.Stop(); trayState.Sync(false); break;
                     case TrayAction.Quit: QuitApp(); break;
                     case TrayAction.Hidden:
@@ -167,19 +171,19 @@ namespace CyanPreview
         {
             if(detection!=null) return;
             detectionInput=gameFolder; string saved=gameFolder;
-            setupMessage="Looking in Steam libraries…";
+            setupMessage=Localization.Text("Looking in Steam libraries…");
             detection=Task.Run(()=>GameInstallation.Detect(saved));
         }
         void SavePreferences()
         {
             if(!initialized) return;
             var preferences=new CompanionPreferences { gameFolder=gameFolder, scale=desktopScale, climbingMode=desktopClimbingMode,
-                sound=desktopSounds, roam=desktopRoam, jumps=autonomousJumps, clickToExplore=desktopClicks };
+                sound=desktopSounds, roam=desktopRoam, jumps=autonomousJumps, clickToExplore=desktopClicks, muteAll=muteAll };
             string json=JsonUtility.ToJson(preferences);
             // Preset changes are explicit; browsing and editing a live pet never overwrite a saved preset.
             if(json==savedPreferences) return;
             try { PlayerPrefs.SetString(PreferencesKey,json); PlayerPrefs.Save(); savedPreferences=json; }
-            catch(Exception e) { preferenceWarning="Could not save preferences: "+e.Message; }
+            catch(Exception e) { preferenceWarning=Localization.Text("Could not save preferences: ")+e.Message; }
         }
         void Update()
         {
@@ -188,18 +192,19 @@ namespace CyanPreview
             if(trayState.Quitting) return;
             if(detection!=null && detection.IsCompleted)
             {
-                if(detection.IsFaulted) setupMessage="Automatic detection failed. Browse to your game folder.";
-                else if(detection.Result.Count==0) setupMessage="No installation found in Steam libraries. Use Browse for another location.";
+                if(gameFolder!=detectionInput) setupMessage=null;
+                else if(detection.IsFaulted) setupMessage=Localization.Text("Automatic detection failed. Browse to your game folder.");
+                else if(detection.Result.Count==0) setupMessage=Localization.Text("No installation found in Steam libraries. Use Browse for another location.");
                 else
                 {
-                    if(gameFolder==detectionInput) gameFolder=detection.Result[0];
-                    setupMessage=detection.Result.Count>1?"Multiple installations found. Check the selected folder or use Browse.":"Game folder found. Prepare assets below to check version compatibility.";
+                    gameFolder=detection.Result[0];
+                    setupMessage=detection.Result.Count>1?Localization.Text("Multiple installations found. Check the selected folder or use Browse."):Localization.Text("Game folder found. Prepare assets below to check version compatibility.");
                 }
                 detection=null;
             }
             if(folderPicker!=null && folderPicker.IsCompleted)
             {
-                if(folderPicker.IsFaulted) error="Folder picker: "+folderPicker.Exception.GetBaseException().Message;
+                if(folderPicker.IsFaulted) error=Localization.Text("Folder picker: ")+folderPicker.Exception.GetBaseException().Message;
                 else if(folderPicker.Result!=null) { gameFolder=folderPicker.Result; setupMessage=null; }
                 folderPicker=null;
             }
@@ -219,12 +224,12 @@ namespace CyanPreview
                     }
                     desktop.UpdateSettings(DesktopConfiguration());
                 }
-                catch(Exception e) { error="Desktop settings: "+e.Message; }
+                catch(Exception e) { error=Localization.Text("Desktop settings: ")+e.Message; }
             }
             if(importer != null && importer.HasExited && importerOutput.IsCompleted && importerError.IsCompleted)
             {
                 if(importer.ExitCode==0) { importer.Dispose(); importer=null; LoadReference(); }
-                else { error="Reference import failed: "+importerError.Result; importer.Dispose(); importer=null; }
+                else { error=Localization.Text("Reference import failed: ")+importerError.Result; importer.Dispose(); importer=null; }
             }
             if(!Ready || !animate || trayState.Paused || (tray!=null && !tray.PanelVisible)) return;
             previewClock+=Time.unscaledDeltaTime;
@@ -238,7 +243,7 @@ namespace CyanPreview
             if(migrationFailed)
             {
                 GUILayout.Label(error);
-                if(GUILayout.Button("Quit Lizor")) Application.Quit();
+                if(GUILayout.Button(Localization.Text("Quit Lizor"))) Application.Quit();
                 return;
             }
             if(tray!=null && !tray.PanelVisible) return;
@@ -249,38 +254,48 @@ namespace CyanPreview
         }
         void DrawSetup()
         {
-            GUILayout.BeginVertical(theme.Card);
-            GUILayout.Label("RAIN WORLD INSTALLATION",theme.Heading);
-            GUILayout.Label("Select the folder containing RainWorld_Data. Requires Rain World v1.11.8.",theme.Small);
+            GUILayout.BeginVertical();
+            GUILayout.Label(Localization.Text("RAIN WORLD INSTALLATION"),theme.PageTitle);
+            GUILayout.Label(Localization.Text("Select the folder containing RainWorld_Data. Requires Rain World v1.11.8."),theme.Small);
+            GUILayout.Space(20); GUILayout.Label(Localization.Text("Game folder"),theme.Heading);
             GUI.enabled=importer==null && folderPicker==null;
-            gameFolder=GUILayout.TextField(gameFolder,GUILayout.Height(34));
+            string editedFolder=GUILayout.TextField(gameFolder,GUILayout.MinWidth(0),GUILayout.MinHeight(40));
+            if(editedFolder!=gameFolder) { gameFolder=editedFolder; setupMessage=null; }
             GUILayout.BeginHorizontal();
-            if(GUILayout.Button("Browse…",GUILayout.Height(32))) folderPicker=WindowsFolderPicker.Browse();
+            if(theme.Button(Localization.Text("Browse…"))) folderPicker=WindowsFolderPicker.Browse();
             GUI.enabled=importer==null && folderPicker==null && detection==null;
-            if(GUILayout.Button("Detect again",GUILayout.Height(32))) DetectInstallation();
+            if(theme.Button(Localization.Text("Detect again"),theme.Quiet)) DetectInstallation();
             GUILayout.EndHorizontal(); GUI.enabled=true;
-            if(!string.IsNullOrEmpty(setupMessage)) GUILayout.Label(setupMessage,theme.Small);
+            if(!string.IsNullOrEmpty(setupMessage)) GUILayout.Label(Localization.Message(setupMessage),theme.Small);
+            if(Ready) GUILayout.Label(Localization.Text("Assets are ready. Restart Lizor to change installations."),theme.Small);
+            if(Ready && theme.Button(Localization.Text("Quit to change installation")))
+            { PlayerPrefs.SetString("ReferenceCache",""); PlayerPrefs.Save(); QuitApp(); }
             bool validFolder=GameInstallation.IsInstallation(gameFolder);
-            if(!validFolder) GUILayout.Label("Choose the game folder, not RainWorld.exe or RainWorld_Data. You can paste a quoted folder path.",theme.Small);
-            GUI.enabled=importer==null && folderPicker==null && validFolder;
-            if(GUILayout.Button("Prepare local game assets",theme.Primary,GUILayout.Height(34))) ImportReference();
+            if(!validFolder) GUILayout.Label(Localization.Text("Choose the game folder, not RainWorld.exe or RainWorld_Data. You can paste a quoted folder path."),theme.Small);
+            GUI.enabled=importer==null && folderPicker==null && validFolder && !Ready;
+            GUILayout.Space(16);
+            if(theme.Button(Localization.Text("Prepare local game assets"),theme.Primary)) ImportReference();
             GUI.enabled=true;
-            if(importer!=null) GUILayout.Label("Preparing your local reference… Please wait.",theme.Small);
-            GUI.enabled=importer==null; GUILayout.Label("Already prepared assets? Reference folder",theme.Small); cache=GUILayout.TextField(cache??"",GUILayout.Height(32));
-            GUI.enabled=importer==null;
-            if(GUILayout.Button("Load prepared reference")) LoadReference();
-            GUI.enabled=true; GUILayout.EndVertical();
+            if(importer!=null) GUILayout.Label(Localization.Text("Preparing your local reference… Please wait."),theme.Small);
+            Divider(); if(Section(Localization.Text("Advanced"),ref setupAdvanced))
+            {
+            GUI.enabled=importer==null && !Ready; GUILayout.Label(Localization.Text("Already prepared assets? Reference folder"),theme.Small); cache=GUILayout.TextField(cache??"",GUILayout.MinWidth(0),GUILayout.MinHeight(40));
+            GUI.enabled=importer==null && !Ready;
+            if(theme.Button(Localization.Text("Load prepared reference"))) LoadReference();
+            GUI.enabled=true;
+            }
+            GUILayout.EndVertical();
         }
         bool Section(string label,ref bool open)
         {
-            if(GUILayout.Button(label+"   "+(open?"−":"+"),theme.Heading,GUILayout.Height(24))) open=!open;
+            if(theme.Button(Localization.Text(label)+"   "+(open?"−":"+"),theme.Heading,GUILayout.MinHeight(36))) open=!open;
             if(open) GUILayout.Space(8);
             return open;
         }
         void ToggleRow(string label,ref bool value)
         {
-            GUILayout.BeginHorizontal(); GUILayout.Label(label,GUILayout.Height(30)); GUILayout.FlexibleSpace();
-            if(GUILayout.Button(value?"ON":"OFF",value?theme.Selected:GUI.skin.button,GUILayout.Width(58),GUILayout.Height(28))) value=!value;
+            GUILayout.BeginHorizontal(); GUILayout.Label(Localization.Text(label),GUILayout.MinHeight(32),GUILayout.ExpandWidth(true));
+            if(theme.Button(value?Localization.Text("ON"):Localization.Text("OFF"),value?theme.Selected:GUI.skin.button,GUILayout.Width(58),GUILayout.MinHeight(36))) value=!value;
             GUILayout.EndHorizontal();
         }
         void ImportReference()
@@ -289,9 +304,9 @@ namespace CyanPreview
             {
                 gameFolder=GameInstallation.Normalize(gameFolder);
                 if (!GameInstallation.IsInstallation(gameFolder))
-                    throw new DirectoryNotFoundException("Choose the Rain World installation folder.");
+                    throw new DirectoryNotFoundException(Localization.Text("Choose the Rain World installation folder."));
                 string exe = Path.Combine(Path.GetDirectoryName(Application.dataPath), "Tools", "CyanReferenceImporter.exe");
-                if (!File.Exists(exe)) throw new FileNotFoundException("Importer is not packaged here. In development, run tools/prepare_reference.py; see README.");
+                if (!File.Exists(exe)) throw new FileNotFoundException(Localization.Text("Importer is not packaged here. In development, run tools/prepare_reference.py; see README."));
                 cache = Path.Combine(Application.persistentDataPath, "local-data");
                 importer = Process.Start(new ProcessStartInfo {
                     FileName = exe,
@@ -313,10 +328,10 @@ namespace CyanPreview
             image.Apply();
             var folder = Path.Combine(Application.persistentDataPath, "Comparisons");
             Directory.CreateDirectory(folder);
-            var file = Path.Combine(folder, "cyan-" + (reference?.Seed ?? 0) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
+            var file = Path.Combine(folder, (ShownPreview?.Species.Id??"lizard")+"-" + (ShownPreview?.Seed ?? 0) + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
             File.WriteAllBytes(file, image.EncodeToPNG());
             Destroy(image);
-            status = "Saved: " + file;
+            presetFeedback = Localization.Text("Saved comparison: ") + file;
         }
         void OnDestroy()
         {
@@ -324,7 +339,7 @@ namespace CyanPreview
             tray?.Dispose(); desktop.Dispose();
             try { if(importer!=null && !importer.HasExited) importer.Kill(); }
             catch(Exception e) { Debug.LogWarning("Importer shutdown: "+e.Message); }
-            importer?.Dispose(); view?.Dispose(); selectionPreview?.Dispose(); reference?.Dispose(); context?.Dispose(); theme?.Dispose(); instance?.Dispose();
+            importer?.Dispose(); view?.Dispose(); selectionPreview?.Dispose(); reference?.Dispose(); draftPreview?.Dispose(); context?.Dispose(); theme?.Dispose(); instance?.Dispose();
             if(previewCamera!=null) previewCamera.targetTexture=null;
             if(previewTexture!=null) { previewTexture.Release(); Destroy(previewTexture); }
         }

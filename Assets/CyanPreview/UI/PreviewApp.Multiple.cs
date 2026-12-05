@@ -15,7 +15,7 @@ namespace CyanPreview
             roster.AddRange(extraPets);
             // Stopping the last pet still needs a valid shutdown message.
             if(roster.Count==0) roster.Add(DesktopPetConfiguration.From(settings));
-            settings.showAttentionLabels=false; settings.pets=roster.ToArray(); settings.allowFighting=allowFighting;
+            settings.language=Localization.Language; settings.muteAll=muteAll; settings.showAttentionLabels=false; settings.pets=roster.ToArray(); settings.allowFighting=allowFighting;
             return settings;
         }
         void RemoveActivePet(string key)

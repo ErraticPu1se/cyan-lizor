@@ -1,5 +1,49 @@
 # Preview verification log
 
+## 2026-11-25: standalone job 1 (editor proof prepared; numerical run blocked)
+
+Baseline: release commit `b9f18774ee6757ebd7ee0cb55bd486b9bbe31f3f`, Unity
+`2020.3.45f1 (660cd1701bd5)`, local Rain World v1.11.8 Assembly-CSharp SHA-256
+`B6BE1D4E18CE219D21091B51564CB6A11C1E4106B41DE903EB8E58849CB16FDB`.
+The installed DLL hash was measured and matched the supported hash. Existing
+tracked-modification and untracked-file listings were empty before this change.
+
+`PreviewBuild.Verify` first runs the independent cyan body calculation before
+constructing any ReferenceContext. After context creation it captures the five
+raw iVars immediately after each ReferenceBridge.Generate call, compares all
+float bits, and logs round-trip decimal values plus hexadecimal float bits.
+The independent implementation calls only Unity's RNG and Mathf, retains the
+operation/draw order through ClampedRandomVariation, RandomDeviation and SCurve,
+and restores caller RNG in a finally block. Both body code and checks remain in
+the editor assembly; runtime generation and rendering retain the reference path.
+
+The configured set contains 388 unique seeds: the distinct union of the existing seeds
+`0, 1, 2, 42, 999, -1, 2147483647, -2147483648, 12345`, integers -128 through
+127, and 128 signed outputs from the unchecked 32-bit recurrence
+`x = x * 1664525 + 1013904223` starting at `0xC0FFEE`.
+Checks cover both head-size/tail-color branches, independent forward/reverse
+generation, reference forward/reverse/interleaved browsing, integer/full IDs,
+same number with different spawners, retained full identity, caller RNG after
+every generation, and reference invalid-ID rejection. The first bit mismatch
+throws with seed, field, stage, expected/actual raw float values and bits.
+
+Actually verified: all editor sources compile with the pinned Unity Roslyn
+compiler against its framework/Unity assemblies and the existing unchanged
+runtime assembly. One existing CS0414 warning remains in ReflectionCacheChecks.
+No new dependencies or runtime/player changes were introduced.
+
+Not verified: Unity's batch editor exited with code 199 after its licensing IPC
+client timed out, before project import or Verify execution. A retry after the
+user opened Unity Hub also could not connect to the licensing client. Zero seeds have
+been numerically checked; first mismatch is undetermined. This prepared change
+was made in an isolated writable source copy because the requested LizorRelease
+checkout was outside this session's writable roots; a subsequent patch attempt
+was rejected by the active write-approval settings. The patch passes
+`git apply --check` against that checkout. Apply it there, start the
+Unity licensing client through Unity Hub, and run the documented Verify command
+before marking job 1 complete or starting job 2. No Windows build or visual
+parity check is claimed for this editor-only proof.
+
 ## 2026-11-09
 
 Completed:

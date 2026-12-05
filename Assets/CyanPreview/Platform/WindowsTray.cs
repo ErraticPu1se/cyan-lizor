@@ -136,7 +136,7 @@ namespace CyanPreview
             if(!Available && DateTime.UtcNow.Ticks>=retryAt)
             { retryAt=DateTime.UtcNow.AddSeconds(2).Ticks; Available=Shell_NotifyIcon(0,ref data); }
             petActive=active; paused=isPaused; sound=sounds;
-            string tip=paused?"Lizor — paused":active?"Lizor — pet running":"Lizor";
+            string tip=paused?Localization.Text("Lizor — paused"):active?Localization.Text("Lizor — pet running"):"Lizor";
             if(tip==data.Tip || !Available) return;
             data.Tip=tip; Shell_NotifyIcon(1,ref data);
         }
@@ -144,8 +144,8 @@ namespace CyanPreview
         {
             if(!Available) return false;
             var notification=data; notification.Flags=0x10;
-            notification.InfoTitle="Lizor is still running";
-            notification.Info="Double-click Liz in the system tray to reopen settings. Right-click it to pause, change sound, or quit.";
+            notification.InfoTitle=Localization.Text("Lizor is still running");
+            notification.Info=Localization.Text("Double-click Liz in the system tray to reopen settings. Right-click it to pause, change sound, or quit.");
             notification.InfoFlags=1;
             return Shell_NotifyIcon(1,ref notification);
         }
@@ -187,12 +187,12 @@ namespace CyanPreview
             menuOpen=true;
             try
             {
-                AppendMenu(menu,0,(UIntPtr)(uint)TrayAction.Settings,"Settings...");
-                AppendMenu(menu,petActive?0u:1u,(UIntPtr)(uint)TrayAction.PauseResume,paused?"Resume pet":"Pause pet");
-                AppendMenu(menu,sound?8u:0u,(UIntPtr)(uint)TrayAction.Sound,"Sound");
-                AppendMenu(menu,petActive?0u:1u,(UIntPtr)(uint)TrayAction.StopPet,"Stop desktop pet");
+                AppendMenu(menu,0,(UIntPtr)(uint)TrayAction.Settings,Localization.Text("Settings..."));
+                AppendMenu(menu,petActive?0u:1u,(UIntPtr)(uint)TrayAction.PauseResume,paused?Localization.Text("Resume pet"):Localization.Text("Pause pet"));
+                AppendMenu(menu,sound?8u:0u,(UIntPtr)(uint)TrayAction.Sound,Localization.Text("Sound (all pets)"));
+                AppendMenu(menu,petActive?0u:1u,(UIntPtr)(uint)TrayAction.StopPet,Localization.Text("Stop desktop pet"));
                 AppendMenu(menu,0x800,UIntPtr.Zero,null);
-                AppendMenu(menu,0,(UIntPtr)(uint)TrayAction.Quit,"Quit Lizor");
+                AppendMenu(menu,0,(UIntPtr)(uint)TrayAction.Quit,Localization.Text("Quit Lizor"));
                 GetCursorPos(out var point); SetForegroundWindow(window);
                 uint selected=TrackPopupMenu(menu,0x100|0x80|2,point.X,point.Y,0,window,IntPtr.Zero);
                 if(selected!=0) actions.Enqueue((TrayAction)selected);

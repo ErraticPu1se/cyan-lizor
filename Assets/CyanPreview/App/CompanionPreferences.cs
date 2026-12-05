@@ -11,6 +11,7 @@ namespace CyanPreview
         public string gameFolder = "";
         public float scale = DesktopSettings.DefaultScale;
         public ClimbingMode climbingMode = ClimbingMode.EdgesAndBackgrounds;
+        public bool muteAll;
         public bool sound = true, roam = true, jumps = true, clickToExplore;
 
         public static CompanionPreferences Read(string json, out string warning)

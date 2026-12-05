@@ -136,6 +136,20 @@ namespace CyanPreview
                 go.transform.localScale = new Vector3((float)ReferenceContext.Get(sprite, "scaleX"), (float)ReferenceContext.Get(sprite, "scaleY"), 1);
             }
         }
+        public Bounds VisibleBounds()
+        {
+            var bounds=new Bounds(root.position,Vector3.zero);
+            bool found=false;
+            foreach(var go in objects)
+            {
+                if(!go.activeSelf) continue;
+                // Rain World parks hidden sprites at x=-10000 instead of disabling them.
+                if(go.transform.localPosition.x<=-9999) continue;
+                var current=go.GetComponent<MeshRenderer>().bounds;
+                if(!found) { bounds=current; found=true; } else bounds.Encapsulate(current);
+            }
+            return bounds;
+        }
         public void Dispose()
         {
             foreach (var mesh in meshes) ReferenceContext.Release(mesh);

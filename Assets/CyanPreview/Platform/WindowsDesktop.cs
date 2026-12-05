@@ -64,20 +64,20 @@ namespace CyanPreview
             showingMenu = true;
             try
             {
-                AddMenu(menu, DesktopMenuAction.Settings, "Settings...");
+                AddMenu(menu, DesktopMenuAction.Settings, Localization.Text("Settings..."));
                 AppendMenu(menu, 0x800, UIntPtr.Zero, null);
-                AddMenu(menu, DesktopMenuAction.Small, "Small (1.0x)", Mathf.Approximately(settings.scale, 1));
-                AddMenu(menu, DesktopMenuAction.Medium, "Medium (1.2x)", Mathf.Approximately(settings.scale, DesktopSettings.DefaultScale));
-                AddMenu(menu, DesktopMenuAction.Large, "Large (1.5x)", Mathf.Approximately(settings.scale, 1.5f));
-                AddMenu(menu, DesktopMenuAction.ExtraLarge, "Extra large (2.0x)", Mathf.Approximately(settings.scale, 2));
+                AddMenu(menu, DesktopMenuAction.Small, Localization.Text("Small (1.0x)"), Mathf.Approximately(settings.scale, 1));
+                AddMenu(menu, DesktopMenuAction.Medium, Localization.Text("Medium (1.2x)"), Mathf.Approximately(settings.scale, DesktopSettings.DefaultScale));
+                AddMenu(menu, DesktopMenuAction.Large, Localization.Text("Large (1.5x)"), Mathf.Approximately(settings.scale, 1.5f));
+                AddMenu(menu, DesktopMenuAction.ExtraLarge, Localization.Text("Extra large (2.0x)"), Mathf.Approximately(settings.scale, 2));
                 AppendMenu(menu, 0x800, UIntPtr.Zero, null);
-                AddMenu(menu, DesktopMenuAction.Roaming, "Roaming", settings.roam);
-                AddMenu(menu, DesktopMenuAction.EdgesOnly, "Climbing: Edges only", settings.climbingMode == ClimbingMode.EdgesOnly);
-                AddMenu(menu, DesktopMenuAction.EdgesAndBackgrounds, "Climbing: Edges + backgrounds", settings.climbingMode == ClimbingMode.EdgesAndBackgrounds);
-                AddMenu(menu, DesktopMenuAction.ExploreClicks, "Explore clicks", settings.clickToExplore);
-                AddMenu(menu, DesktopMenuAction.Sound, "Sound", settings.sound);
+                AddMenu(menu, DesktopMenuAction.Roaming, Localization.Text("Roaming"), settings.roam);
+                AddMenu(menu, DesktopMenuAction.EdgesOnly, Localization.Text("Climbing: Edges only"), settings.climbingMode == ClimbingMode.EdgesOnly);
+                AddMenu(menu, DesktopMenuAction.EdgesAndBackgrounds, Localization.Text("Climbing: Edges + backgrounds"), settings.climbingMode == ClimbingMode.EdgesAndBackgrounds);
+                AddMenu(menu, DesktopMenuAction.ExploreClicks, Localization.Text("Explore clicks"), settings.clickToExplore);
+                AddMenu(menu, DesktopMenuAction.Sound, Localization.Text("Sound"), settings.sound);
                 AppendMenu(menu, 0x800, UIntPtr.Zero, null);
-                AddMenu(menu, DesktopMenuAction.Stop, "Stop desktop pet");
+                AddMenu(menu, DesktopMenuAction.Stop, Localization.Text("Stop desktop pet"));
                 SetWindowLong(handle, -20, style & ~(ExNoActivate | ExTransparent));
                 SetForegroundWindow(handle);
                 return (DesktopMenuAction)TrackPopupMenu(menu, 0x100 | 0x80 | 0x2, (int)point.x, (int)point.y, 0, handle, IntPtr.Zero);
