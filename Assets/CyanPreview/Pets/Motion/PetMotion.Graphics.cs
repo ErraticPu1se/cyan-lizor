@@ -9,9 +9,11 @@ namespace CyanPreview
     {
         void UpdateGraphics()
         {
-            Set(pet.Lizard, "animation", pet.Context.Static("Lizard+Animation", State == PetMotionState.Charging ? "PrepareToJump" : RivalTarget.HasValue ? "FightingStance" : "Standard"));
+            string animation=State==PetMotionState.Charging?"PrepareToJump":
+                HoldingRival?"ShakePrey":CombatStunned?"Standard":RivalLunging?"Lounge":RivalPreparing?"PrepareToLounge":RivalStance?"FightingStance":"Standard";
+            Set(pet.Lizard, "animation", pet.Context.Static("Lizard+Animation",animation));
             Set(pet.Lizard,"lastJawOpen",Get(pet.Lizard,"jawOpen"));
-            Set(pet.Lizard,"jawOpen",TongueActive?1f:RivalTarget.HasValue?RivalJaw:0f);
+            Set(pet.Lizard,"jawOpen",HoldingRival?0f:TongueActive?1f:RivalTarget.HasValue || ContactJaw?RivalJaw:0f);
             Set(pet.Lizard, "timeInAnimation", chargeDuration - chargeTicks);
             Set(pet.Lizard, "timeToRemainInAnimation", chargeDuration);
             Set(graphics, "lastVoiceVisualization", Get(graphics, "voiceVisualization"));

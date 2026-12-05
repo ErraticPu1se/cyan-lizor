@@ -20,7 +20,7 @@ namespace CyanPreview
         public void NoticeHit(float opponentDominance)
         {
             if(HasYielded || cooldown>0) return;
-            pressure+=.7f+nervous*.9f+Mathf.Max(0,Trait(opponentDominance)-dominance)*.6f;
+            pressure+=.3f+nervous*.3f+Mathf.Max(0,Trait(opponentDominance)-dominance)*.25f;
         }
         public void ObserveThreat(float dt,float opponentDominance,bool threatening,bool canRetreat)
         {

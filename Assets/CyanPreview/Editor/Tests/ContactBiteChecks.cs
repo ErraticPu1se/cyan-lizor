@@ -21,7 +21,7 @@ namespace CyanPreview.Editor
         public static void Pursuit(ReferenceContext context)
         {
             var jaw=new PetBite(10,new BiteTuning(25,0,90,1.4f,1,12));
-            for(int i=0;i<24;i++)
+            for(int i=0;i<40;i++)
             {
                 Check(jaw.Advance(.025f,true,true,true,false,false,false)==BiteDecision.None,"Airborne preparation hit without contact");
                 Check(!jaw.Lunging && !jaw.Threatening,"Ungrounded jaw preparation started lunge");
@@ -30,7 +30,7 @@ namespace CyanPreview.Editor
             Check(jaw.Advance(.025f,true,true,true,true,false,false)==BiteDecision.Hit,"Ready airborne contact failed to bite");
             for(int i=0;i<10;i++) Check(jaw.Advance(.025f,true,true,true,true,false,false)!=BiteDecision.Hit,"Airborne contact bypassed bite cooldown");
             jaw.ReceiveHit();
-            for(int i=0;i<20;i++) Check(jaw.Advance(.025f,true,true,true,true,false,false)==BiteDecision.None,"Airborne contact bypassed hit recovery");
+            for(int i=0;i<PetBite.RivalHitStunTicks-1;i++) Check(jaw.Advance(.025f,true,true,true,true,false,false)==BiteDecision.None,"Airborne contact bypassed hit recovery");
             var fight=new PetScuffle(); fight.TryStartManual(); fight.Interrupt();
             for(int i=0;i<100;i++) fight.Advance(0,true,false,300,true,1,0,true);
             Check(fight.Phase==ScufflePhase.Cooldown,"Pause consumed encounter cooldown");
@@ -97,7 +97,7 @@ namespace CyanPreview.Editor
         }
         public static void Run(ReferenceContext context)
         {
-            var tuning=new BiteTuning(25,0,90,1.4f,1,12);
+            var tuning=new BiteTuning(25,0,90,1.4f,1,12,lungeChance:1);
             var aJaw=new PetBite(1,tuning); var bJaw=new PetBite(2,tuning);
             for(int i=0;i<10;i++) aJaw.Advance(.025f,true,true,true,true);
             Check(aJaw.Jaw>0 && bJaw.Jaw==0,"Pet jaws share state");
@@ -126,11 +126,11 @@ namespace CyanPreview.Editor
             sequence.Advance(.025f,false,true,true,true);
             Check(!sequence.Lunging && !sequence.Propelling,"Interrupted lunge retained propulsion");
             sequence.ReceiveHit();
-            for(int i=0;i<30;i++) Check(sequence.Advance(.025f,true,true,true,true)==BiteDecision.None,"Recovery attacked again");
-            Check(sequence.Recovering,"Post-lunge recovery ended prematurely");
+            for(int i=0;i<PetBite.RivalHitStunTicks-1;i++) Check(sequence.Advance(.025f,true,true,true,true)==BiteDecision.None,"Recovery attacked again");
+            Check(sequence.Recovering,"Impact recovery ended prematurely");
 
             var close=new PetBite(11,tuning); bool closeHit=false;
-            for(int i=0;i<24;i++)
+            for(int i=0;i<40;i++)
             {
                 var result=close.Advance(.025f,true,true,false,true,false);
                 closeHit|=result==BiteDecision.Hit;
@@ -141,7 +141,7 @@ namespace CyanPreview.Editor
             for(int i=0;i<10;i++) losingContact.Advance(.025f,true,true,false,true,false);
             for(int i=0;i<30;i++) Check(losingContact.Advance(.025f,true,true,false,false,false)!=BiteDecision.Hit,"Lost mouth contact still hit");
             var zeroChance=new PetBite(13,new BiteTuning(25,0,90,1.4f,0,12)); bool closeMiss=false;
-            for(int i=0;i<30;i++) { var r=zeroChance.Advance(.025f,true,true,true,true); Check(r!=BiteDecision.Hit,"Zero-chance bite hit"); closeMiss|=r==BiteDecision.Miss; }
+            for(int i=0;i<45;i++) { var r=zeroChance.Advance(.025f,true,true,true,true); Check(r!=BiteDecision.Hit,"Zero-chance bite hit"); closeMiss|=r==BiteDecision.Miss; }
             Check(closeMiss && !zeroChance.Lunging,"Close-range failed snaps never resolved");
 
             var root=new GameObject("Contact bite integration"); var host=root.AddComponent<DesktopApp>();
@@ -157,7 +157,7 @@ namespace CyanPreview.Editor
                 Pose(a,Vector2.zero,new Vector2(-17,0),new Vector2(-34,0));
                 Pose(b,new Vector2(100,0),new Vector2(70,0),new Vector2(25,0));
                 Call(host,"ConfigureRival",a,b,true,false); Check(!a.Motion.Behavior.HoldPosition,"Approach stopped before mouth contact");
-                Call(host,"ConfigureRival",a,b,true,true); Check(a.Motion.Behavior.HoldPosition,"Contact stance kept walking through victim");
+                Call(host,"ConfigureRival",a,b,true,true); Check(!a.Motion.Behavior.HoldPosition,"Mouth contact froze ordinary movement");
                 Check(PetContacts.BiteContact(a,b,out var near)==2 && near,"Bite failed to detect scaled rear body chunk");
                 Check(PetContacts.TargetPoint(a,b)==new Vector2(25,0),"Body target ignored rear chunk beside the mouth");
                 Call(host,"ConfigureRival",a,b,true,true);

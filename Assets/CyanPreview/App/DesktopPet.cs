@@ -116,10 +116,10 @@ namespace CyanPreview
             }
             Pet.ApplyCamouflage(Camouflage.Color,Camouflage.Amount);
         }
-        public void Draw()
+        public void Draw(float? interpolation=null)
         {
             TongueGraphics.Apply(Pet,Tongue);
-            using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Draw)) Pet.Draw(Motion.Interpolation);
+            using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Draw)) Pet.Draw(interpolation??Motion.Interpolation);
             using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Mesh)) View.Refresh(Pet);
         }
         public void Dispose()

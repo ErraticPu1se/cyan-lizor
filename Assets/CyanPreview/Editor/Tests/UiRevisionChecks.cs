@@ -16,6 +16,8 @@ namespace CyanPreview.Editor
             {
                 Localization.SetLanguage("zh-CN");
                 Require(Localization.Text("Settings")=="设置","Chinese translation");
+                Require(Localization.Text("Start a scuffle")=="开始打斗测试","Chinese fight trigger");
+                Require(Localization.Message("Test scuffle: Approaching")=="打斗测试：正在接近","Chinese fight status");
                 Require(Localization.Text("untranslated-key")=="untranslated-key","English fallback");
                 var pet=PetPreset.Capture("12345",new CompanionPreferences());
                 pet.name="青蜥蜴测试名字"; pet.Validate();

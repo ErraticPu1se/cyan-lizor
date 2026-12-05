@@ -53,7 +53,10 @@ namespace CyanPreview
                         support = p - inward * Vector2.Dot(p - Recovery.ContactPoint, inward);
                     }
                     var supportForce = Vector2.ClampMagnitude(support + inward * clearance - p, 6) * .18f;
-                    v *= Recovery.VelocityRetention;
+                    // A caught lizard can be pulled away from its resting plane.
+                    // Retain a little support, but let the connected bodies bend and swing.
+                    if(Grappling) { supportForce*=.2f; resting=false; }
+                    v *= Grappling?.88f:Recovery.VelocityRetention;
                     v += supportForce;
                     if(poleGrip.HasValue && !resting) v+=Vector2.down*(1-Mathf.Clamp01(GripCount/2f))*.3f;
                     if(motionSample!=null) { motionSample.normal[i]=inward; motionSample.support[i]=supportForce; }
@@ -112,16 +115,17 @@ namespace CyanPreview
                         v += Vector2.ClampMagnitude(restTarget + offset - p, 12) * .12f;
                         if(motionSample!=null) { motionSample.restTarget[i]=restTarget+offset; motionSample.idle[i]=Vector2.ClampMagnitude(restTarget+offset-p,12)*.12f; }
                     }
-                    if(RivalStance && RivalTarget.HasValue)
+                    if(RivalStance && RivalTarget.HasValue && !CombatStunned && !Grappling)
                     {
                         // FightingStance braces the rear while the head leans toward its rival.
                         var direction=(RivalTarget.Value-Position).normalized;
-                        v+=direction*(i==0?.4f:-.3f)*Mathf.Clamp01(GripCount/2f);
+                        // Scale the game's grip-driven brace to desktop support forces.
+                        v+=direction*(i==0?1f:-.55f)*GripCount;
                     }
-                    if(RivalPropelling && GripCount>0)
+                    if(RivalPreparing && RivalTarget.HasValue && !CombatStunned && !Grappling && GripCount>0)
+                        v+=(RivalTarget.Value-p).normalized*Species.Biting.CrouchMovement;
+                    if(RivalPropelling && GripCount>0 && !CombatStunned && !Grappling)
                         v+=RivalLungeDirection*Species.Biting.LungeSpeed/(i+1);
-                    if(RivalRecovering && RivalTarget.HasValue && GripCount>0)
-                        v+=(Position-RivalTarget.Value).normalized*.25f/(i+1);
                     if (State == PetMotionState.Charging)
                     {
                         if (i == 1) v *= .5f;

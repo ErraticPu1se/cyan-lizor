@@ -10,7 +10,7 @@ namespace CyanPreview
         AttentionTuning Attention => pet.Species.Motion.Attention;
         void UpdateRestingAttention()
         {
-            bool atRest = State == PetMotionState.Crawling && !hasDestination && !Recovery.Active && !RivalTarget.HasValue;
+            bool atRest = State == PetMotionState.Crawling && !hasDestination && !Recovery.Active && !RivalTarget.HasValue && !CombatStunned && !Grappling;
             if (atRest && !resting)
             {
                 for (int i = 0; i < 3; i++) restingPose[i] = (Vector2)Get(chunks[i], "pos");

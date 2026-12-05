@@ -10,12 +10,12 @@ namespace CyanPreview.Editor
         public static void Verify() { using(var c=new ReferenceContext(System.IO.Path.GetFullPath("local-data"))) Run(c); }
         public static void Run(ReferenceContext context)
         {
-            var tuning=new BiteTuning(25,0,90,1.4f,1,12);
+            var tuning=new BiteTuning(25,0,90,1.4f,1,12,lungeChance:0);
             int referenceHomes=-1;
             foreach(float dt in new[]{.0125f,.025f,.1f})
             {
                 var bite=new PetBite(3,tuning); int homes=0;
-                for(int i=0;i<Mathf.RoundToInt(.6f/dt);i++)
+                for(int i=0;i<Mathf.RoundToInt(1f/dt);i++)
                 { var result=bite.Advance(dt,true,true,true,false,true,true,true); if(result==BiteDecision.Home) homes+=bite.HomingTicks; Check(result!=BiteDecision.Hit,"Homing manufactured contact"); }
                 Debug.Log("HOMING_TICKS dt="+dt+" count="+homes);
                 Check(homes>0 && (referenceHomes<0 || homes==referenceHomes),"Homing strength depended on render frame rate"); referenceHomes=homes;

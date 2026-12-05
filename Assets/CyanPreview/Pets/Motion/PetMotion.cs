@@ -140,14 +140,15 @@ namespace CyanPreview
                 StepGrabbed();
                 UpdateGraphics(); return;
             }
-            UpdateRecoveryAndJumpPlanning();
+            if(!CombatStunned && !Grappling) UpdateRecoveryAndJumpPlanning();
             var goal = Behavior.Update(Position, surfaces, State == PetMotionState.Crawling);
-            hasDestination = goal.HasValue;
+            hasDestination = goal.HasValue && !CombatStunned && !Grappling;
             if (goal.HasValue) destination = goal.Value;
             Set(Get(pet.Lizard, "AI"), "runSpeed", Behavior.RunSpeed);
             StepBody(out var tangent,out var normal);
             UpdateLimbs(tangent,normal);
             UpdateGraphics();
+            if(combatStun>0) combatStun--;
         }
     }
 }

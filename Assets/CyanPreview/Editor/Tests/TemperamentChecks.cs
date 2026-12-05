@@ -36,11 +36,11 @@ namespace CyanPreview.Editor
                 timid.Cancel(); timid.NoticeHit(1); timid.ObserveThreat(.025f,1,true,true);
                 Check(!timid.HasYielded,"Retreat restarted during cooldown");
                 for(int i=0;i<120;i++) timid.Advance(.1f);
-                timid.NoticeHit(1); timid.ObserveThreat(.025f,1,false,false); Check(!timid.HasYielded,"Retreat started without a surface");
+                timid.NoticeHit(1); timid.NoticeHit(1); timid.ObserveThreat(.025f,1,false,false); Check(!timid.HasYielded,"Retreat started without a surface");
                 timid.ObserveThreat(.025f,1,false,true); Check(timid.Retreating,"Grounded threatened pet did not retreat");
                 for(int i=0;i<40;i++) timid.Advance(.1f);
                 Check(!timid.Retreating && timid.HasYielded,"Retreat did not finish in bounded time");
-                for(int i=0;i<4;i++) bold.NoticeHit(0);
+                for(int i=0;i<9;i++) bold.NoticeHit(0);
                 bold.ObserveThreat(.025f,0,false,true); Check(bold.Retreating,"Dominance made pet immune to repeated intimidation");
             }
             var invalid=new PetConflictResponse(float.NaN,float.PositiveInfinity);
@@ -61,7 +61,7 @@ namespace CyanPreview.Editor
                 foreach(var pet in pets) { pet.Motion.AutonomousJumps=false; for(int i=0;i<80;i++) pet.Motion.Advance(.025f); }
                 Set(a,"Conflict",new PetConflictResponse(0,1)); Set(b,"Conflict",new PetConflictResponse(1,0));
                 Check(!ReferenceEquals(a.Conflict,b.Conflict),"Duplicate appearance IDs share conflict state");
-                Call(host,"ProcessScuffleRequest"); a.Conflict.NoticeHit(1); Call(host,"AdvanceScuffles",.025f);
+                Call(host,"ProcessScuffleRequest"); a.Conflict.NoticeHit(1); a.Conflict.NoticeHit(1); Call(host,"AdvanceScuffles",.025f);
                 Check(a.Conflict.Retreating && !b.Conflict.Retreating,"Independent retreat was not applied to active scuffle");
                 Check(a.Motion.Behavior.TaskTarget.HasValue && !a.Motion.Behavior.HoldPosition && b.Motion.Behavior.HoldPosition,"Retreat did not move one pet and stop opponent pursuing");
                 Check(!a.Motion.RivalLunging && !a.Motion.RivalPropelling,"Retreat retained attack propulsion");

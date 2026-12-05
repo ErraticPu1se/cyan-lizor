@@ -112,7 +112,7 @@ namespace CyanPreview
             if(theme.Button("English",Localization.Language=="en"?theme.Selected:GUI.skin.button)) Localization.Select("en");
             if(theme.Button("简体中文",Localization.Language=="zh-CN"?theme.Selected:GUI.skin.button)) Localization.Select("zh-CN");
             GUILayout.EndHorizontal();
-            DrawGlobalControls(); Divider();
+            DrawGlobalControls(); DrawFightingTest(); Divider();
             if(theme.Button(Localization.Text("Manage installation"))) { installationOpen=true; applicationSettings=false; }
             GUILayout.EndVertical();
             if(columns) GUILayout.Space(48); else Divider();

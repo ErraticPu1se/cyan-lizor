@@ -197,7 +197,7 @@ namespace CyanPreview
                 var p=pets[i];
                 if(Array.Exists(roster,c=>c.key==p.Config.key && c.species==p.Pet.Species.Id)) continue;
                 foodView.Show(false,Vector2.zero); food.Remove(p.Config.key,Clamp(p.WorldMouth));
-                if(pointerPet==p) CancelPointer(); p.Dispose(); pets.RemoveAt(i); scuffles.Clear();
+                if(pointerPet==p) CancelPointer(); ClearGrapples(); p.Dispose(); pets.RemoveAt(i); scuffles.Clear();
             }
             foreach(var config in roster)
             {
@@ -211,7 +211,7 @@ namespace CyanPreview
                 else if(displayChanged || p.Config.id!=config.id || p.Config.scale!=config.scale)
                 {
                     foodView.Show(false,Vector2.zero); food.Remove(p.Config.key,Clamp(p.WorldMouth));
-                    if(pointerPet==p) CancelPointer(); p.Rebuild(config,Bounds,Clamp(p.WorldPosition)); scuffles.Clear();
+                    if(pointerPet==p) CancelPointer(); ClearGrapples(); p.Rebuild(config,Bounds,Clamp(p.WorldPosition)); scuffles.Clear();
                 }
                 p.Configure(config,settings.paused,settings.muteAll);
             }
@@ -313,9 +313,7 @@ namespace CyanPreview
                 var hovered=HitPet(point);
                 foreach(var p in pets)
                     if(p.Input.Hover(p.Local(point),dt,buttonHeld || hovered!=p || p.Feeding.UsingRoute || p.Motion.RivalTarget.HasValue,p.Audio!=null && p.Audio.CanPettingCall)) p.Audio.PettingCall();
-                AdvanceFeeding(dt);
-                diagnostics?.Record("after-feeding",pets,food); AdvanceScuffles(dt);
-                diagnostics?.Record("after-social",pets,food); DrawFrame(dt,false);
+                DrawFrame(dt,false);
             }
             catch(Exception e) { Debug.LogException(e); Application.Quit(); }
         }
@@ -330,19 +328,34 @@ namespace CyanPreview
         PickupDiagnostics diagnostics;
         MotionDiagnostics motionDiagnostics;
         void PublishPointerSnapshot() => native.PublishHitSnapshot(DesktopPointerSnapshot.Capture(pets,food,native.WorkArea,settings.paused));
+        float simulationRemainder;
+        void SimulatePets(float dt)
+        {
+            if(settings.paused || dt<=0 || float.IsNaN(dt) || float.IsInfinity(dt)) return;
+            simulationRemainder+=Mathf.Min(dt,.25f);
+            // Both pets and their shared constraint must advance on the same 40 Hz tick.
+            while(simulationRemainder+.000001f>=.025f)
+            {
+                simulationRemainder-=.025f;
+                AdvanceFeeding(.025f); diagnostics?.Record("after-feeding",pets,food);
+                AdvanceScuffles(.025f); PrepareGrapples(); diagnostics?.Record("after-social",pets,food);
+                socialPerception.Advance(pets,false,.025f);
+                foreach(var p in pets) { motionDiagnostics?.Observe(p); p.Advance(.025f,false,false); }
+                diagnostics?.Record("before-contacts",pets,food);
+                ResolvePetContacts(.025f); SolveGrapples();
+                diagnostics?.Record("after-contacts",pets,food);
+            }
+        }
         void DrawFrame(float dt,bool paused)
         {
-            socialPerception.Advance(pets,paused,dt);
-            foreach(var p in pets) { motionDiagnostics?.Observe(p); p.Advance(dt,paused,false); if(!paused) p.UpdateCamouflage(dt,native); }
-            diagnostics?.Record("before-contacts",pets,food);
-            if(!paused) ResolvePetContacts(dt);
-            diagnostics?.Record("after-contacts",pets,food);
-            foreach(var p in pets) p.Draw();
+            if(!paused) SimulatePets(dt);
+            foreach(var p in pets) { if(!paused) p.UpdateCamouflage(dt,native); p.Draw(Mathf.Clamp01(simulationRemainder/.025f)); }
             diagnostics?.Record("after-motion",pets,food);
             RefreshFoodVisual(); PublishFeedingStatus(); desktopRenderer.Render(native.WorkArea,1); PublishPointerSnapshot(); DesktopFrameProfile.EndFrame();
         }
         void OnDestroy()
         {
+            ClearGrapples();
             motionDiagnostics?.Dispose(); diagnostics?.Dispose(); foodView?.Dispose(); desktopRenderer?.Dispose(); native?.Dispose();
             foreach(var p in pets) p.Dispose(); pets.Clear(); context?.Dispose();
         }

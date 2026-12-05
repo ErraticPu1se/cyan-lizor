@@ -151,6 +151,10 @@ namespace CyanPreview.Editor
                 MultiplePetChecks.CarrierCompetition(context);
                 ContactBiteChecks.Run(context);
                 CombatApproachChecks.Run(context);
+                CombatMovementChecks.Run(context);
+                BiteReadinessChecks.Run();
+                AggressionChecks.Run(context);
+                GrappleChecks.Run(context);
                 ContactBiteChecks.Pursuit(context);
                 PickupDiagnosticsChecks.Run(context);
                 DevelopmentInputChecks.Run(context);
