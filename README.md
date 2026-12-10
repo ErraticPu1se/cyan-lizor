@@ -85,16 +85,13 @@ The lizard pauses while its menu is open. Changes are synchronized with the cont
 
 Right-clicks outside the lizard remain available to other applications. Naturally.
 
-## Planned additions
+## adiitions
 
-- Feeding
-- Multiple simultaneous pets (they might fight with each other)
-- Additional lizard species
-- white lizard camo with background
-- lizard spit might propel the cursor?
-- mac support, but only with limited lizard presets.
+- blue and white lizard kinds
+- up to 3 lizard simutaneously on screen
+- lizard fighting
+- chinese language support
 
-They are planned. They are not present in this preview.
 
 ## Problems and source
 
