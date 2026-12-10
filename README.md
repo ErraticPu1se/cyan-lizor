@@ -4,11 +4,11 @@ A desktop cyan lizard.
 
 It roams, rests, climbs, observes the cursor, and propels itself across the screen. Its decisions are influenced by personality and current state. It will not always cooperate. That is not a defect.
 
-Developed by ErraticPu1se. Any resemblance between that name and another iterator is irrelevant.
+Developed by Cris.
 
 ## Download
 
-**[Download the Windows preview ZIP](https://github.com/ErraticPu1se/cyan-lizor/releases/download/v0.2.1-preview.1/Lizor-0.2.1-preview.1-win-x64.zip)** · [Release notes](https://github.com/ErraticPu1se/cyan-lizor/releases/tag/v0.2.1-preview.1)
+**[Download Lizor 0.3.0 for Windows x64](https://github.com/ErraticPu1se/cyan-lizor/releases/download/v0.3.0/Lizor-0.3.0-win-x64.zip)** · [Release notes](https://github.com/ErraticPu1se/cyan-lizor/releases/tag/v0.3.0)
 
 Download the packaged **Lizor** ZIP.
 

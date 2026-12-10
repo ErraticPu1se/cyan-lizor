@@ -10,6 +10,10 @@ namespace CyanPreview
         // Motion settings are immutable; each pet owns its simulation state.
         public override MotionTuning Motion { get; } = new MotionTuning();
         public override string Id => "cyan";
+        // StaticWorld: a weak prey relationship, independent of seeded personality.
+        public override float PreyInterestIn(string speciesId) => speciesId=="blue"?.15f:0;
+        public override float RivalSightRange => 990; // LizardBreeds: creatureTemplate.visualRadius.
+        public override GrappleTuning Grappling { get; } = new GrappleTuning(.72f);
         public override string VoiceSound(int seed) => "LizardVoiceCyan"+"ABC"[(int)((uint)seed%3)];
         // Installed cyan breed values; damage fields deliberately omitted.
         public override BiteTuning Biting { get; } = new BiteTuning(25,0,90,1.4f,.46511626f,12);
@@ -19,6 +23,6 @@ namespace CyanPreview
         public override string DisplayName => "Cyan lizard";
         public override float HeadLightRadius => 100f;
         public override MovementCapabilities Movement { get; } = new MovementCapabilities(true, 2.4f, 14f, 50f, climbPoles:true, climbBackgrounds:true);
-        internal override object CreateLizard(ReferenceContext context, int spawner, int seed) => LizardBodyFactory.Create(context,spawner,seed,false);
+        internal override object CreateLizard(ReferenceContext context, int spawner, int seed) => LizardBodyFactory.Create(context,spawner,seed,Id);
     }
 }

@@ -15,7 +15,7 @@ namespace CyanPreview
             if(positions==null) { positions=new Vector2[2]; Set(original,"graphPos",positions); }
             positions[0]=tongue.Tip; positions[1]=tongue.PreviousTip;
             var parts=(Array)Get(pet.Graphics,"tongue");
-            float stretch=Mathf.Clamp01(Vector2.Distance(pet.HeadPosition,tongue.Tip)/PetTongue.Range);
+            float stretch=Mathf.Clamp01(Vector2.Distance(pet.HeadPosition,tongue.Tip)/tongue.MaximumRange);
             for(int i=0;i<parts.Length;i++)
             {
                 var part=parts.GetValue(i); float t=i/(float)(parts.Length-1), edge=Mathf.Abs(t-.5f)*2;

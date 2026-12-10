@@ -19,8 +19,8 @@ namespace CyanPreview.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Preview.unity", true) };
             PlayerSettings.companyName = "ErraticPu1se";
             PlayerSettings.productName = "Lizor";
-            PlayerSettings.bundleVersion = "next-release-local";
-            PlayerSettings.defaultScreenWidth = 540;
+            PlayerSettings.bundleVersion = "0.3.0";
+            PlayerSettings.defaultScreenWidth = 1120;
             PlayerSettings.defaultScreenHeight = 840;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.resizableWindow = true;
@@ -97,6 +97,8 @@ namespace CyanPreview.Editor
 
         public static void Verify()
         {
+            UiRevisionChecks.Run();
+            var cyanBodies = CyanBodyGenerationChecks.Independent();
             SetupChecks.Run();
             CursorInputChecks.Run();
             TrayChecks.Run();
@@ -110,6 +112,7 @@ namespace CyanPreview.Editor
             using (var context = new ReferenceContext(Path.GetFullPath("local-data")))
             using (var reference = context.CreatePet())
             {
+                CyanBodyGenerationChecks.Reference(context, cyanBodies);
                 ReleasePanelChecks.Run(context);
                 UnityEngine.Random.InitState(99);
                 var state = UnityEngine.Random.state;
@@ -142,11 +145,19 @@ namespace CyanPreview.Editor
                 CompanionChecks.RestingForces(context);
                 TargetingChecks.Run(context);
                 DesktopEffectsChecks.Run(context);
+                ReleasePanelChecks.Mute(context);
                 MultiplePetChecks.Motion(context);
                 MultiplePetChecks.SharedFeeding(context);
                 MultiplePetChecks.CarrierCompetition(context);
                 ContactBiteChecks.Run(context);
                 CombatApproachChecks.Run(context);
+                CombatMovementChecks.Run(context);
+                BiteReadinessChecks.Run();
+                AggressionChecks.Run(context);
+                FightDistanceChecks.Run(context);
+                FearResponseChecks.Run();
+                GrappleChecks.Run(context);
+                GrappleEscapeChecks.Run(context);
                 ContactBiteChecks.Pursuit(context);
                 PickupDiagnosticsChecks.Run(context);
                 DevelopmentInputChecks.Run(context);
@@ -165,11 +176,15 @@ namespace CyanPreview.Editor
                 PolePostureChecks.Run(context);
                 ReflectionCacheChecks.Run();
                 WhiteSpeciesChecks.Run(context);
+                BlueSpeciesChecks.Run(context);
+                PredationChecks.Run(context);
                 CamouflageSelectionChecks.Run(context);
                 WhitePatienceChecks.Run();
                 CamouflageRecoveryChecks.Run(context);
                 TongueChecks.Run(context);
                 RenderOptimizationChecks.Run(context);
+                SpriteMeshBufferChecks.Run(context);
+                SharedWindowSnapshotChecks.Run();
                 InteractionUpgradeChecks.Run(context);
                 LandingRecoveryChecks.Run(context);
                 JumpEffectChecks.Run(context);

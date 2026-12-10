@@ -32,43 +32,52 @@ namespace CyanPreview
         public void Cancel() { Owner=FoodOwner.None; Holder=null; Revision++; }
     }
     public enum ScufflePhase { Calm, Posture, Bite, Recoil, Cooldown, Approaching }
-    // Pair-local tension and bounded, non-lethal encounters. No damage/health API exists here.
+    // Pair-local aggression. Withdrawal ends a reachable encounter, not a fight timer.
     public sealed class PetScuffle
     {
         public ScufflePhase Phase { get; private set; }
         public float Tension { get; private set; }
         public bool Active => Phase==ScufflePhase.Approaching || Phase==ScufflePhase.Posture;
-        float remaining, engagement;
+        float remaining;
+        public bool NeedsSeparation { get; private set; }
+        public bool WaitingForSeparation => Phase==ScufflePhase.Cooldown && remaining<=0 && NeedsSeparation;
         public string Outcome { get; private set; }
+        public string HunterKey { get; set; }
         public bool TryStartManual()
         {
-            if(Active || Phase==ScufflePhase.Cooldown) return false;
-            Phase=ScufflePhase.Approaching; remaining=20; engagement=0; Tension=1; Outcome=null; return true;
+            if(Active || Phase==ScufflePhase.Cooldown || NeedsSeparation) return false;
+            Phase=ScufflePhase.Approaching; remaining=20; Tension=1; Outcome=null; HunterKey=null; return true;
         }
-        public void Interrupt() { Phase=ScufflePhase.Cooldown; remaining=8; Tension=0; }
-        public void Advance(float seconds,bool allowed,bool eligible,float distance,bool competing,float aggression,float dominanceDifference,bool carrierCompetition=false)
+        public void Interrupt() { Phase=ScufflePhase.Cooldown; remaining=8; Tension=0; NeedsSeparation=true; HunterKey=null; }
+        public void Advance(float seconds,bool allowed,bool eligible,float distance,bool competing,float aggression,float dominanceDifference,bool carrierCompetition=false,float startRange=160,float separationRange=200,bool withdrawing=false)
         {
             bool validTime=!float.IsNaN(seconds) && !float.IsInfinity(seconds) && seconds>0;
             float dt=validTime?Mathf.Min(seconds,.1f):0;
             // Rest time elapses even when a pet is unavailable; pause supplies zero time.
-            if(Phase==ScufflePhase.Cooldown) { remaining-=dt; if(remaining<=0) Phase=ScufflePhase.Calm; return; }
+            if(Phase==ScufflePhase.Cooldown)
+            {
+                if(validTime && distance>=separationRange) NeedsSeparation=false;
+                remaining=Mathf.Max(0,remaining-dt);
+                if(remaining<=0 && !NeedsSeparation) Phase=ScufflePhase.Calm;
+                return;
+            }
             if(!allowed || !eligible) { if(Active) Interrupt(); else Tension=0; return; }
             if(!validTime) return;
             if(Phase==ScufflePhase.Calm)
             {
-                // A visible food carrier is an immediate chase, not another tension waiting period.
-                if(carrierCompetition) { TryStartManual(); return; }
-                Tension=Mathf.Clamp01(Tension+(distance<160?(competing?.35f:.035f)*Mathf.Lerp(.4f,1.6f,Mathf.Clamp01(aggression)):-.2f)*dt);
-                if(Tension>=1) { Phase=ScufflePhase.Approaching; remaining=20; engagement=0; }
+                if(carrierCompetition || distance<=startRange) TryStartManual();
                 return;
             }
-            if(distance<=90 || engagement>0)
+            if(withdrawing) return;
+            if(distance<=90)
             {
-                engagement+=dt; Phase=distance<=90?ScufflePhase.Posture:ScufflePhase.Approaching;
-                // Desktop safety limit, independent of number/order of successful bites.
-                if(engagement>=8) { Interrupt(); Outcome="Encounter finished. Cooling down."; }
+                remaining=20; Phase=ScufflePhase.Posture;
             }
-            else if((remaining-=dt)<=0) { Interrupt(); Outcome="Could not reach each other. Move them closer and retry after cooldown."; }
+            else
+            {
+                Phase=ScufflePhase.Approaching;
+                if((remaining-=dt)<=0) { Interrupt(); Outcome="Could not reach each other. Move them closer and retry after cooldown."; }
+            }
         }
     }
 }

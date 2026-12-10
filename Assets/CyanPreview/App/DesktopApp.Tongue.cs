@@ -12,7 +12,7 @@ namespace CyanPreview
                 if(t.Active) { if(t.Curious) p.AfterFlickTarget=point; return; }
                 float distance=Vector2.Distance(m.MouthPosition,point);
                 if(p.Config.clickToExplore && food.Owner==FoodOwner.None && m.State==PetMotionState.Crawling && !m.Behavior.TaskTarget.HasValue
-                    && m.Behavior.CanConsiderCursorFlick(distance))
+                    && t.CanAimAtCursor(distance,m.BodyLength) && m.Behavior.CanConsiderCursorFlick(distance))
                 {
                     p.PendingTongueClick=point; p.TongueTurnTime=0;
                     m.BeginIdleHold(); m.TongueLookTarget=point; m.LookAt(point); return;

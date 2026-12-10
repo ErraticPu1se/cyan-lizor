@@ -7,9 +7,11 @@ namespace CyanPreview
 {
     static class LizardBodyFactory
     {
-        internal static object Create(ReferenceContext context,int spawner,int seed,bool white)
+        internal static object Create(ReferenceContext context,int spawner,int seed,string speciesId)
         {
-            var speciesType = context.Static("CreatureTemplate+Type", white?"WhiteLizard":"CyanLizard");
+            bool white=speciesId=="white", blue=speciesId=="blue";
+            if(!white && !blue && speciesId!="cyan") throw new NotSupportedException("Unsupported lizard body: "+speciesId);
+            var speciesType = context.Static("CreatureTemplate+Type", white?"WhiteLizard":blue?"BlueLizard":"CyanLizard");
             var template = context.Blank("CreatureTemplate");
             Set(template, "type", speciesType);
             var abstractCreature = context.Blank("AbstractCreature");
@@ -37,22 +39,31 @@ namespace CyanPreview
                 values["jawOpenLowerJawFac"]=.5f; values["jawOpenMoveJawsApart"]=23;
                 Set(breed,"standardColor",Color.white);
             }
+            else if(blue)
+            {
+                values["bodySizeFac"]=.9f; values["headSize"]=.9f; values["limbSize"]=.9f;
+                values["tailLengthFactor"]=1; values["tailColorationStart"]=.1f; values["tailColorationExponent"]=1.2f;
+                values["tailStiffness"]=400; values["tailStiffnessDecline"]=.1f;
+                values["jawOpenAngle"]=105; values["jawOpenMoveJawsApart"]=20;
+                Set(breed,"standardColor",new Color(0,.5f,1));
+            }
             foreach (var pair in values) Set(breed, pair.Key, pair.Value);
-            Set(breed, "tailSegments", white?5:6);
-            Set(breed, "tongueSegments", white?10:7);
+            Set(breed, "tailSegments", white?5:blue?4:6);
+            Set(breed, "tongueSegments", white?10:blue?5:7);
             Set(breed, "headGraphics", white?new[]{0,0,0,0,3}:new int[5]);
             Set(lizard, "lizardParams", breed);
             Set(lizard, "animation", context.Static("Lizard+Animation", "Standard"));
             Set(lizard, "AI", context.Blank("LizardAI"));
             var chunks = new object[3];
-            for (int i = 0; i < 3; i++) chunks[i] = context.New("BodyChunk", lizard, i, new Vector2(-17 * i, 0), 8f, (white?2.1f:2f) / 3f);
+            float spacing=17*(values["bodySizeFac"]+1)/2, radius=8*values["bodySizeFac"];
+            for (int i = 0; i < 3; i++) chunks[i] = context.New("BodyChunk", lizard, i, new Vector2(-spacing * i, 0), radius, (white?2.1f:blue?1.4f:2f) / 3f);
             Set(lizard, "bodyChunks", context.TypedArray("BodyChunk", chunks));
             var normal = context.Static("PhysicalObject+BodyChunkConnection+Type", "Normal");
             var push = context.Static("PhysicalObject+BodyChunkConnection+Type", "Push");
             var connections = new[] {
-                context.New("PhysicalObject+BodyChunkConnection", chunks[0], chunks[1], 17f, normal, .95f, .5f),
-                context.New("PhysicalObject+BodyChunkConnection", chunks[1], chunks[2], 17f, normal, .95f, .5f),
-                context.New("PhysicalObject+BodyChunkConnection", chunks[0], chunks[2], 17f, push, .1f, .5f)
+                context.New("PhysicalObject+BodyChunkConnection", chunks[0], chunks[1], spacing, normal, .95f, .5f),
+                context.New("PhysicalObject+BodyChunkConnection", chunks[1], chunks[2], spacing, normal, .95f, .5f),
+                context.New("PhysicalObject+BodyChunkConnection", chunks[0], chunks[2], spacing, push, .1f, .5f)
             };
             Set(lizard, "bodyChunkConnections", context.TypedArray("PhysicalObject+BodyChunkConnection", connections));
             // A retracted tongue still participates in the graphics constructor
@@ -62,7 +73,7 @@ namespace CyanPreview
             UnityEngine.Random.InitState(seed);
             if(white) { Set(lizard,"effectColor",Color.white); return lizard; }
             var custom = context.Type("RWCustom.Custom");
-            float hue = (float)Call(custom, "WrappedRandomVariation", .49f, .04f, .6f);
+            float hue = (float)Call(custom, "WrappedRandomVariation", blue?.57f:.49f, blue?.08f:.04f, .6f);
             float lightness = (float)Call(custom, "ClampedRandomVariation", .5f, .15f, .1f);
             var effectColor = (Color)Call(custom, "HSL2RGB", hue, 1f, lightness);
             Set(lizard, "effectColor", effectColor);

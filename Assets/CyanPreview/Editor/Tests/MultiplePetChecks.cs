@@ -38,10 +38,11 @@ namespace CyanPreview.Editor
             }
             var low=new PetScuffle(); var high=new PetScuffle();
             for(int i=0;i<100;i++) { low.Advance(.1f,true,true,40,false,0,0); high.Advance(.1f,true,true,40,false,1,0); }
-            Check(high.Tension>low.Tension,"Personality has no rivalry effect");
+            Check(high.Active && low.Active,"Allow fighting left a nearby low-aggression pet passive");
             var fight=new PetScuffle();
             for(int i=0;i<105;i++) fight.Advance(.1f,true,true,40,true,1,0);
-            Check(fight.Phase==ScufflePhase.Cooldown,"Unbounded fight or missing cooldown");
+            Check(fight.Active,"Reachable fight ended on a duration timer");
+            fight.Interrupt();
             for(int i=0;i<20;i++) fight.Advance(.1f,true,true,40,true,1,0);
             Check(!fight.Active,"Fight restarted before cooldown");
             var interrupted=new PetScuffle();
@@ -58,7 +59,8 @@ namespace CyanPreview.Editor
             manual.Advance(.1f,true,true,50,false,0,0); Check(manual.Phase==ScufflePhase.Posture,"Manual approach did not reach posture");
 
             for(int i=0;i<90;i++) manual.Advance(.1f,true,true,40,false,0,0);
-            Check(manual.Phase==ScufflePhase.Cooldown && !manual.TryStartManual(),"Manual encounter bypassed duration limit/cooldown");
+            Check(manual.Active && !manual.TryStartManual(),"Manual encounter ended on a duration timer");
+            manual.Interrupt(); Check(!manual.TryStartManual(),"Manual encounter bypassed cooldown");
             var unreachable=new PetScuffle(); unreachable.TryStartManual();
             for(int i=0;i<210;i++) unreachable.Advance(.1f,true,true,500,false,0,0);
             Check(!unreachable.Active && !string.IsNullOrEmpty(unreachable.Outcome),"Unreachable manual pair had no timeout feedback");
@@ -128,22 +130,25 @@ namespace CyanPreview.Editor
                     }
                 // The production social/feeding/motion sequence must actually advance a grounded challenger.
                 challenger.Config.jumps=false;
+                Call(host,"AdvanceScuffles",.025f);
+                Check(challenger.Motion.AutonomousJumps,"Legacy preference disabled species pursuit propulsion");
                 var start=challenger.WorldPosition;
-                for(int i=0;i<100;i++)
+                // Stop before attack range: this fixture checks pursuit/food ownership, not dislodging bites.
+                for(int i=0;i<100 && Vector2.Distance(challenger.WorldPosition,carrier.WorldPosition)>200;i++)
                 {
                     Call(host,"AdvanceFeeding",.025f); Call(host,"AdvanceScuffles",.025f);
                     challenger.Advance(.025f,false);
                 }
                 Check(Vector2.Distance(challenger.WorldPosition,carrier.WorldPosition)<Vector2.Distance(start,carrier.WorldPosition)-20,"Automatic chase exposed a target without approaching it");
-                Check(challenger.Motion.AutonomousJumps,"Legacy preference disabled species pursuit propulsion");
                 settings.allowFighting=false; Call(host,"AdvanceScuffles",.025f); Call(host,"AdvanceFeeding",.025f);
                 Check(pets.All(p=>!p.Motion.RivalTarget.HasValue) && challenger.FollowingFood,"Fighting off did not restore peaceful food following");
                 settings.allowFighting=true; pairs.Clear(); Call(host,"AdvanceScuffles",.025f);
                 challenger.Motion.BeginGrab(challenger.Motion.Position); Call(host,"AdvanceScuffles",.025f);
                 Check(!challenger.Motion.RivalTarget.HasValue,"Grabbed challenger retained combat");
                 challenger.Motion.EndGrab(); pairs.Clear();
-                settings.paused=true; Call(host,"AdvanceScuffles",0f);
-                Check(pets.All(p=>!p.Motion.RivalTarget.HasValue),"Paused pets pursued food");
+                var pausePositions=pets.Select(p=>p.WorldPosition).ToArray();
+                settings.paused=true; Call(host,"AdvanceScuffles",0f); Call(host,"SimulatePets",.1f);
+                Check(pets.Select((p,i)=>p.WorldPosition==pausePositions[i]).All(equal=>equal),"Paused pets pursued food");
                 settings.paused=false; Call(host,"AdvanceScuffles",.025f);
                 food.EnterDen(carrier.Config.key); carrier.Feeding.Cancel();
                 // Den route makes the carrier unavailable even while still partially visible.
@@ -155,11 +160,14 @@ namespace CyanPreview.Editor
                 food.Cancel(); carrier.Feeding.Cancel(); pairs.Clear();
                 food.Begin(); food.Place(carrier.WorldPosition); food.TakeCursor();
                 Call(host,"AdvanceScuffles",.025f);
-                Check(pets.All(p=>!p.Motion.RivalTarget.HasValue),"Cursor-held food started carrier attack");
+                Check(pets.All(p=>!p.Motion.RivalPursuingCarrier),"Cursor-held food started carrier attack");
                 food.Drop(carrier.WorldPosition); food.Take(carrier.Config.key); pairs.Clear();
                 food.Remove(carrier.Config.key,carrier.WorldPosition); pets.Remove(carrier); carrier.Dispose();
                 Call(host,"AdvanceScuffles",.025f);
-                Check(pets.All(p=>!p.Motion.RivalTarget.HasValue) && food.Available,"Removed carrier stranded combat or food");
+                Check(pets.All(p=>!p.Motion.RivalPursuingCarrier) && food.Available,"Removed carrier stranded carrier pursuit or food");
+                foreach(var pet in pets)
+                    if(pet.Motion.RivalTarget.HasValue)
+                        Check(pet.Motion.RivalTarget.Value==pet.Local(PetContacts.TargetPoint(pet,pets.Find(other=>other!=pet))),"Automatic rivalry kept a removed carrier's target");
                 Debug.Log("AUTOMATIC_FOOD_CARRIER_CHASE_FLIGHT_TRANSITIONS_CHECK_PASSED");
             }
             finally { foreach(var pet in pets) pet.Dispose(); pets.Clear(); native.Dispose(); UnityEngine.Object.DestroyImmediate(root); }
@@ -194,14 +202,15 @@ namespace CyanPreview.Editor
                 Call(host,"AdvanceScuffles",.025f);
                 Check(!list[2].Motion.RivalTarget.HasValue,"Third pet joined selected manual pair");
                 hostSettings.paused=true; Call(host,"AdvanceScuffles",0f);
-                Check(Get(host,"manualPair")==null && list.All(p=>!p.Motion.RivalTarget.HasValue),"Pause did not cancel manual scuffle");
+                Check(Equals(selectedPair,Get(host,"manualPair")),"Pause cancelled the active manual scuffle");
                 hostSettings.paused=false;
-                var encounters=(System.Collections.Generic.Dictionary<string,PetScuffle>)Get(host,"scuffles"); encounters.Clear();
+                var encounters=(System.Collections.Generic.Dictionary<string,PetScuffle>)Get(host,"scuffles"); encounters.Clear(); Call(host,"AdvanceScuffles",.025f);
                 list[0].Motion.BeginGrab(list[0].Motion.Position); hostSettings.scuffleRequest++;
                 Call(host,"ProcessScuffleRequest"); Check(Get(host,"manualPair")==null,"Held pet entered manual fight");
                 list[0].Motion.EndGrab(); hostSettings.scuffleRequest++;
                 Call(host,"ProcessScuffleRequest"); Check(Get(host,"manualPair")==null,"Airborne pet entered manual fight");
                 Call(list[0].Motion,"ChangeState",PetMotionState.Crawling);
+                encounters.Clear(); // Keep this manual-trigger fixture separate from automatic acquisition.
                 hostSettings.scuffleRequest++; Call(host,"ProcessScuffleRequest"); Check(Get(host,"manualPair")!=null,"Pair failed to restart after cancellation");
                 // SyncPets clears encounters whenever a participant is removed or rebuilt.
                 encounters.Clear(); Call(host,"AdvanceScuffles",.025f);
@@ -229,10 +238,10 @@ namespace CyanPreview.Editor
                 Call(host,"AdvanceScuffles",.025f);
                 Check(list[0].Motion.RivalTarget.HasValue,"Airborne carrier could not resume after reset");
                 food.Drop(list[1].WorldMouth); Call(host,"AdvanceScuffles",.025f);
-                Check(!list[0].Motion.RivalTarget.HasValue,"Airborne non-carrier retained special pursuit eligibility");
+                Check(list[0].Motion.RivalTarget.HasValue,"Dropping food in flight cancelled an established rivalry");
                 Call(list[1].Motion,"ChangeState",PetMotionState.Crawling);
                 food.Cancel(); foreach(var p in list) Call(host,"ResetInterest",p);
-                hostSettings.allowFighting=false; encounters.Clear();
+                hostSettings.allowFighting=false; encounters.Clear(); Call(host,"AdvanceScuffles",.025f);
                 food.Begin(); food.Place(new Vector2(300,0));
                 for(int i=0;i<60;i++) Call(host,"AdvanceFeeding",.1f);
                 foreach(var p in list) p.Motion.ShiftWithSurface(p.Local(food.Position)-p.Motion.Position);

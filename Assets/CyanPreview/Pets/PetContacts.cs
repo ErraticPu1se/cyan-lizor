@@ -4,7 +4,17 @@ namespace CyanPreview
     // All cross-pet geometry uses desktop world units; scale conversion happens at the boundary.
     public static class PetContacts
     {
-        public static bool Available(DesktopPet p) => !p.Feeding.UsingRoute && p.Motion.State!=PetMotionState.Grabbed && !p.Input.CapturesPointer;
+        public static float FightRange(DesktopPet pet) => pet.Motion.BodyLength*pet.Config.scale
+            *PetConflictResponse.StartBodyLengths(pet.Pet.Personality.Aggression,pet.Pet.Personality.Bravery);
+        public static float PairFightRange(DesktopPet a,DesktopPet b) => Mathf.Max(FightRange(a),FightRange(b));
+        public static float Fear(DesktopPet pet,DesktopPet rival)
+        {
+            float fear=pet.Pet.Species.FearOf(rival.Pet.Species.Id);
+            return float.IsNaN(fear)||float.IsInfinity(fear)?0:Mathf.Clamp01(fear);
+        }
+        public static float EscapeRange(DesktopPet a,DesktopPet b) => PairFightRange(a,b)
+            +Mathf.Max(a.Motion.BodyLength*a.Config.scale,b.Motion.BodyLength*b.Config.scale)*(1+Mathf.Max(Fear(a,b),Fear(b,a)));
+        public static bool Available(DesktopPet p) => !p.PredationBusy && !p.HiddenForRespawn && !p.Feeding.UsingRoute && p.Motion.State!=PetMotionState.Grabbed && !p.Input.CapturesPointer;
         public static int BiteContact(DesktopPet attacker,DesktopPet defender,out bool near)
         {
             near=false; var tune=attacker.Pet.Species.Biting;

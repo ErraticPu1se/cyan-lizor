@@ -10,6 +10,22 @@ namespace CyanPreview
         readonly Transform root;
         readonly List<Mesh> meshes = new List<Mesh>();
         readonly List<GameObject> objects = new List<GameObject>();
+        readonly List<MeshRenderer> renderers = new List<MeshRenderer>();
+        readonly List<SpriteBuffers> buffers = new List<SpriteBuffers>();
+        readonly List<object> orderedSprites = new List<object>();
+        static readonly Vector2[] QuadUv = { Vector2.up, Vector2.one, Vector2.right, Vector2.zero };
+        static readonly int[] QuadIndices = { 0, 1, 2, 0, 2, 3 };
+        sealed class SpriteBuffers
+        {
+            public Vector3[] Vertices = new Vector3[0];
+            public Color[] Colors = new Color[0];
+            public int[] Indices = new int[0];
+            public bool SetIndex(int index, int value)
+            {
+                if (Indices[index] == value) return false;
+                Indices[index] = value; return true;
+            }
+        }
         readonly Dictionary<Texture2D, Material> materials = new Dictionary<Texture2D, Material>();
         readonly GameObject headGlow;
         readonly Mesh glowMesh;
@@ -61,22 +77,25 @@ namespace CyanPreview
             var lightColor = reference.EffectColor;
             lightColor.a = .6f;
             glowMaterial.SetColor("_Tint", lightColor);
-            var sprites = reference.OrderedSprites.ToArray();
-            while (objects.Count < sprites.Length)
+            orderedSprites.Clear();
+            foreach (var sprite in reference.OrderedSprites) orderedSprites.Add(sprite);
+            var sprites = orderedSprites;
+            while (objects.Count < sprites.Count)
             {
                 var go = new GameObject("Reference sprite " + objects.Count);
                 go.transform.SetParent(root, false);
                 var mesh = new Mesh();
                 mesh.MarkDynamic();
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>();
+                renderers.Add(go.AddComponent<MeshRenderer>());
+                buffers.Add(new SpriteBuffers());
                 objects.Add(go);
                 meshes.Add(mesh);
             }
             for (int i = 0; i < objects.Count; i++)
             {
                 var go = objects[i];
-                if (i >= sprites.Length) { go.SetActive(false); continue; }
+                if (i >= sprites.Count) { go.SetActive(false); continue; }
                 var sprite = sprites[i];
                 go.SetActive((bool)ReferenceContext.Get(sprite, "isVisible"));
                 if (!go.activeSelf) continue;
@@ -89,13 +108,14 @@ namespace CyanPreview
                     material.mainTexture = texture;
                     materials.Add(texture, material);
                 }
-                var renderer = go.GetComponent<MeshRenderer>();
+                var renderer = renderers[i];
                 renderer.sharedMaterial = material;
                 renderer.sortingOrder = i*2;
                 Vector2[] points;
                 Vector2[] uv;
-                int[] indices;
-                Color[] colors;
+                Color[] customColors = null;
+                var buffer = buffers[i];
+                bool topologyChanged = false;
                 Color color = (Color)ReferenceContext.Get(sprite, "color");
                 float alpha = (float)ReferenceContext.Get(sprite, "alpha");
                 if (sprite.GetType().Name == "TriangleMesh")
@@ -103,38 +123,65 @@ namespace CyanPreview
                     points = (Vector2[])ReferenceContext.Get(sprite, "vertices");
                     uv = (Vector2[])ReferenceContext.Get(sprite, "UVvertices");
                     var triangles = (Array)ReferenceContext.Get(sprite, "triangles");
-                    indices = new int[triangles.Length * 3];
+                    if (buffer.Indices.Length != triangles.Length * 3)
+                    { buffer.Indices = new int[triangles.Length * 3]; topologyChanged = true; }
+                    // The game can edit a triangle array in place: compare contents, not its identity.
                     for (int t = 0; t < triangles.Length; t++)
                     {
                         var triangle = triangles.GetValue(t);
-                        indices[t * 3] = Convert.ToInt32(ReferenceContext.Get(triangle, "a"));
-                        indices[t * 3 + 1] = Convert.ToInt32(ReferenceContext.Get(triangle, "b"));
-                        indices[t * 3 + 2] = Convert.ToInt32(ReferenceContext.Get(triangle, "c"));
+                        topologyChanged |= buffer.SetIndex(t * 3, Convert.ToInt32(ReferenceContext.Get(triangle, "a")));
+                        topologyChanged |= buffer.SetIndex(t * 3 + 1, Convert.ToInt32(ReferenceContext.Get(triangle, "b")));
+                        topologyChanged |= buffer.SetIndex(t * 3 + 2, Convert.ToInt32(ReferenceContext.Get(triangle, "c")));
                     }
-                    colors = (bool)ReferenceContext.Get(sprite, "customColor")
-                        ? ((Color[])ReferenceContext.Get(sprite, "verticeColors")).ToArray()
-                        : Enumerable.Repeat(color, points.Length).ToArray();
+                    if ((bool)ReferenceContext.Get(sprite, "customColor"))
+                        customColors = (Color[])ReferenceContext.Get(sprite, "verticeColors");
                 }
                 else
                 {
                     ReferenceContext.Call(sprite, "UpdateLocalVertices");
                     points = (Vector2[])ReferenceContext.Get(sprite, "_localVertices");
-                    uv = new[] { new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0), new Vector2(0, 0) };
-                    indices = new[] { 0, 1, 2, 0, 2, 3 };
-                    colors = Enumerable.Repeat(color, 4).ToArray();
+                    uv = QuadUv;
+                    if (buffer.Indices.Length != QuadIndices.Length)
+                    { buffer.Indices = new int[QuadIndices.Length]; topologyChanged = true; }
+                    for (int t = 0; t < QuadIndices.Length; t++) topologyChanged |= buffer.SetIndex(t, QuadIndices[t]);
                 }
-                for (int c = 0; c < colors.Length; c++) colors[c].a *= alpha;
                 var mesh = meshes[i];
-                mesh.Clear();
-                mesh.vertices = points.Select(p => new Vector3(p.x, p.y, 0)).ToArray();
-                mesh.uv = uv;
-                mesh.colors = colors;
-                mesh.triangles = indices;
+                if (buffer.Vertices.Length != points.Length)
+                {
+                    buffer.Vertices = new Vector3[points.Length]; buffer.Colors = new Color[points.Length];
+                    // Clear stale indices before a smaller cosmetic mesh replaces this slot.
+                    mesh.Clear(); topologyChanged = true;
+                }
+                for (int v = 0; v < points.Length; v++)
+                {
+                    buffer.Vertices[v] = new Vector3(points[v].x, points[v].y, 0);
+                    var current = customColors == null ? color : customColors[v];
+                    current.a *= alpha; buffer.Colors[v] = current;
+                }
+                mesh.vertices = buffer.Vertices;
+                mesh.uv = uv; // UVs and colors remain dynamic even when topology is unchanged.
+                mesh.colors = buffer.Colors;
+                if (topologyChanged) mesh.triangles = buffer.Indices;
                 mesh.RecalculateBounds();
                 go.transform.localPosition = new Vector3((float)ReferenceContext.Get(sprite, "x"), (float)ReferenceContext.Get(sprite, "y"), 0);
                 go.transform.localRotation = Quaternion.Euler(0, 0, -(float)ReferenceContext.Get(sprite, "rotation"));
                 go.transform.localScale = new Vector3((float)ReferenceContext.Get(sprite, "scaleX"), (float)ReferenceContext.Get(sprite, "scaleY"), 1);
             }
+        }
+        public Bounds VisibleBounds()
+        {
+            var bounds=new Bounds(root.position,Vector3.zero);
+            bool found=false;
+            for(int i=0;i<objects.Count;i++)
+            {
+                var go=objects[i];
+                if(!go.activeSelf) continue;
+                // Rain World parks hidden sprites at x=-10000 instead of disabling them.
+                if(go.transform.localPosition.x<=-9999) continue;
+                var current=renderers[i].bounds;
+                if(!found) { bounds=current; found=true; } else bounds.Encapsulate(current);
+            }
+            return bounds;
         }
         public void Dispose()
         {

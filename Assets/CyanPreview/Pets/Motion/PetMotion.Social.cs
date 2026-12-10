@@ -8,6 +8,21 @@ namespace CyanPreview
         public Vector2? RivalTarget { get; set; }
         public bool RivalPursuingCarrier { get; set; }
         public float RivalJaw { get; set; }
+        public bool ContactJaw { get; set; }
+        public bool Grappling { get; set; }
+        public bool HoldingRival { get; set; }
+        public bool CarryingPrey { get; set; }
+        public void RespawnFalling(Vector2 position)
+        {
+            Grappling=HoldingRival=CarryingPrey=false;
+            RivalTarget=null; RivalJaw=0; ContactJaw=RivalPursuingCarrier=RivalStance=RivalPreparing=RivalLunging=RivalPropelling=RivalRecovering=RivalBiting=false;
+            combatStun=0; Behavior.TaskTarget=null; Behavior.TaskRunSpeed=null; Behavior.HoldPosition=false;
+            ShiftWithSurface(position-Position); Behavior.Rest();
+            for(int i=0;i<planted.Length;i++) planted[i]=seeking[i]=false;
+            foreach(var chunk in chunks) Set(chunk,"vel",Vector2.down*2);
+            propelled=false; flightTicks=0; ChangeState(PetMotionState.Airborne);
+        }
+        public bool HeldByRival => Grappling && !HoldingRival;
         public int BodyCount => chunks.Length;
         public Vector2 BodyPosition(int index) => (Vector2)Get(chunks[index],"pos");
         public Vector2 BodyVelocity(int index) => (Vector2)Get(chunks[index],"vel");
@@ -36,6 +51,17 @@ namespace CyanPreview
             for(int i=0;i<chunks.Length;i++) Set(chunks[i],"vel",Vector2.ClampMagnitude(BodyVelocity(i)+direction*strength*(i==0?3:-1),14));
         }
         public bool RivalStance { get; set; }
+        public bool RivalPreparing { get; set; }
+        int combatStun;
+        public bool CombatStunned => combatStun>0;
+        public void ReceiveCombatHit(int contact,Vector2 direction)
+        {
+            if(State==PetMotionState.Grabbed || contact<0 || contact>=BodyCount) return;
+            ContactCorrection(contact,Vector2.zero,direction*11f/Mathf.Max(.1f,BodyMass(contact)));
+            combatStun=Mathf.Max(combatStun,PetBite.RivalHitStunTicks);
+            RivalStance=RivalPreparing=RivalPropelling=RivalLunging=false;
+            if(State==PetMotionState.Charging) ChangeState(PetMotionState.Crawling);
+        }
         public bool RivalLunging { get; set; }
         public bool RivalPropelling { get; set; }
         public bool RivalRecovering { get; set; }
@@ -44,7 +70,7 @@ namespace CyanPreview
         public bool RivalBiting { get; set; }
         public bool BiteToward(Vector2 target)
         {
-            if(State==PetMotionState.Grabbed || !RivalTarget.HasValue || float.IsNaN(target.x) || float.IsNaN(target.y) || float.IsInfinity(target.x) || float.IsInfinity(target.y)) return false;
+            if(State==PetMotionState.Grabbed || float.IsNaN(target.x) || float.IsNaN(target.y) || float.IsInfinity(target.x) || float.IsInfinity(target.y)) return false;
             var direction=(target-Position).normalized;
             if(direction.sqrMagnitude<.01f) return false;
             // Contact snaps can happen in flight without an extra propulsion impulse.
