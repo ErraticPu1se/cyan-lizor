@@ -37,17 +37,20 @@ namespace CyanPreview.Editor
                 var health=context.Blank("LizardState"); Set(health,"health",1f); Set(Get(b.Pet.Lizard,"abstractPhysicalObject"),"state",health);
                 var chunks=(Array)Get(a.Pet.Lizard,"bodyChunks"); var rotation=Get(chunks.GetValue(0),"rotationChunk");
                 var grip=new PetGrapple(a,b,0,19); var initial=b.Motion.BodyPosition(2);
-                float maxGap=0,maxExcursion=0;
-                for(int tick=0;tick<40;tick++)
+                float maxGap=0,maxExcursion=0,lateExcursion=0; var lateStart=initial;
+                for(int tick=0;tick<160;tick++)
                 {
                     grip.Prepare(); a.Advance(.025f,false,false); b.Advance(.025f,false,false);
                     PetContacts.Resolve(a,b,.025f);
                     Check(grip.Solve(false),"Grip escaped without stretch or high relative momentum");
                     maxGap=Mathf.Max(maxGap,Vector2.Distance(a.Motion.BitePoint,b.Motion.BodyPosition(0)));
                     maxExcursion=Mathf.Max(maxExcursion,Vector2.Distance(initial,b.Motion.BodyPosition(2)));
+                    if(tick==80) lateStart=b.Motion.BodyPosition(2);
+                    if(tick>80) lateExcursion=Mathf.Max(lateExcursion,Vector2.Distance(lateStart,b.Motion.BodyPosition(2)));
                 }
                 Check(maxGap<24,"Mouth attachment failed to hold the contacted chunk");
                 Check(maxExcursion>6,"Caught body did not struggle around mouth attachment");
+                Check(lateExcursion>6,"Long hold settled instead of continuing to swing");
                 Check(a.Motion.GripCount==0 && b.Motion.GripCount==0,"Grapple remained pinned to all footholds");
                 Check(ReferenceEquals(rotation,Get(chunks.GetValue(0),"rotationChunk")),"Cross-pet grip overwrote original orientation connection");
                 Check((float)Get(health,"health")==1 && !(bool)Get(b.Pet.Lizard,"dead"),"Grapple changed health or killed pet");

@@ -122,15 +122,19 @@ namespace CyanPreview
                 bool canA=food.Holder!=a.Config.key && PetContacts.Available(a) && !a.Motion.CombatStunned && !a.Motion.HoldingRival;
                 bool canB=food.Holder!=b.Config.key && PetContacts.Available(b) && !b.Motion.CombatStunned && !b.Motion.HoldingRival;
                 // Decide both jaws from the same contact snapshot; order never chooses a winner.
-                var decisionA=a.Bite.Advance(dt,true,canA,nearA,contactA>=0,a.Motion.FacingRival(a.Local(targetA)),a.Motion.State==PetMotionState.Crawling && a.Motion.GripCount>0, Vector2.Distance(a.WorldPosition,targetA)<=a.Pet.Species.Biting.AttemptRadius*a.Config.scale);
-                var decisionB=b.Bite.Advance(dt,true,canB,nearB,contactB>=0,b.Motion.FacingRival(b.Local(targetB)),b.Motion.State==PetMotionState.Crawling && b.Motion.GripCount>0, Vector2.Distance(b.WorldPosition,targetB)<=b.Pet.Species.Biting.AttemptRadius*b.Config.scale);
-                ApplyBite(a,b,decisionA,contactA); ApplyBite(b,a,decisionB,contactB);
+                var decisionA=a.Motion.HeldByRival?BiteDecision.None:a.Bite.Advance(dt,true,canA,nearA,contactA>=0,a.Motion.FacingRival(a.Local(targetA)),a.Motion.State==PetMotionState.Crawling && a.Motion.GripCount>0, Vector2.Distance(a.WorldPosition,targetA)<=a.Pet.Species.Biting.AttemptRadius*a.Config.scale);
+                var decisionB=b.Motion.HeldByRival?BiteDecision.None:b.Bite.Advance(dt,true,canB,nearB,contactB>=0,b.Motion.FacingRival(b.Local(targetB)),b.Motion.State==PetMotionState.Crawling && b.Motion.GripCount>0, Vector2.Distance(b.WorldPosition,targetB)<=b.Pet.Species.Biting.AttemptRadius*b.Config.scale);
+                // A simultaneous catch suppresses the other's ordinary attack; do not
+                // let roster order always decide which mouth gets the first chance.
+                if(decisionA==BiteDecision.Hit && decisionB==BiteDecision.Hit && grappleRandom.Next(2)==0)
+                { ApplyBite(b,a,decisionB,contactB); ApplyBite(a,b,decisionA,contactA); }
+                else { ApplyBite(a,b,decisionA,contactA); ApplyBite(b,a,decisionB,contactB); }
                 ConfigureRival(a,b,nearA,contactA>=0); ConfigureRival(b,a,nearB,contactB>=0);
                 socialStates[i].state=BiteStatus(a,fight); socialStates[j].state=BiteStatus(b,fight);
             }
             foreach(var pet in pets) if(!engaged.Contains(pet.Config.key)) pet.Conflict.Cancel();
             AdvanceContactBites(dt,engaged);
-            foreach(var pet in pets) if(!engaged.Contains(pet.Config.key))
+            foreach(var pet in pets) if(!engaged.Contains(pet.Config.key) && !pet.Motion.HeldByRival)
             { pet.Conflict.Cancel(); pet.Bite.Advance(dt,false,false,false,false); pet.Bite.Cancel(); pet.Motion.RivalLunging=false; }
 
             socialRefresh-=dt;
@@ -195,15 +199,13 @@ namespace CyanPreview
         }
         void ApplyBite(DesktopPet attacker,DesktopPet defender,BiteDecision decision,int contact)
         {
-            if(decision==BiteDecision.None) return;
+            if(decision==BiteDecision.None || attacker.Motion.HeldByRival) return;
             var target=contact>=0?defender.Motion.BodyPosition(contact)*defender.Config.scale:PetContacts.TargetPoint(attacker,defender);
             if(decision==BiteDecision.Home) { attacker.Motion.BiteHoming(attacker.Local(target),attacker.Pet.Species.Biting.Homing*attacker.Bite.HomingTicks); return; }
             if(!attacker.Motion.BiteToward(attacker.Local(target))) return;
             bool hit=decision==BiteDecision.Hit && contact>=0 && PetContacts.Available(defender);
             attacker.Audio?.Bite(hit);
             if(!hit) return;
-            var grip=GripFor(attacker);
-            if(grip!=null && grip.Caught==attacker && grip.Holder==defender) ReleaseGrip(grip);
             if(attacker.Motion.RivalTarget.HasValue && grappleRandom.NextDouble()<.5 && TryStartGrapple(attacker,defender,contact))
             {
                 if(food.DropFromBite(defender.Config.key,Clamp(defender.WorldMouth))) ResetInterest(defender);

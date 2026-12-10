@@ -2,6 +2,11 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace CyanPreview
 {
+    public sealed class GrappleTuning
+    {
+        public readonly float EscapeBiteChance;
+        public GrappleTuning(float escapeBiteChance) { EscapeBiteChance=escapeBiteChance; }
+    }
     // Desktop adaptation of Lizard.CarryObject: a mouth-to-chunk grip, not a food owner
     // or a game Grasp (which requires a live abstract world and sprite containers).
     public sealed class PetGrapple
@@ -10,12 +15,19 @@ namespace CyanPreview
         readonly PetMotion holderMotion, caughtMotion;
         readonly int chunk;
         readonly System.Random random;
+        readonly System.Random escapeRandom;
+        int escapeTicks;
         float phase;
+        public readonly int EscapeAttemptTicks;
+        public bool EscapeAttempted => escapeTicks>=EscapeAttemptTicks;
         public PetGrapple(DesktopPet holder,DesktopPet caught,int chunk,int seed)
         {
             Holder=holder; Caught=caught; this.chunk=chunk;
             holderMotion=holder.Motion; caughtMotion=caught.Motion;
             random=new System.Random(seed); phase=(float)random.NextDouble()*Mathf.PI*2;
+            escapeRandom=new System.Random(seed^9719);
+            // Desktop pacing: a later, varied escape opportunity, not a grip timeout.
+            EscapeAttemptTicks=escapeRandom.Next(32,49);
         }
         public bool Contains(DesktopPet pet) => pet==Holder || pet==Caught;
         public bool Valid(IReadOnlyList<DesktopPet> pets)
@@ -23,22 +35,44 @@ namespace CyanPreview
             bool a=false,b=false;
             foreach(var p in pets) { a|=p==Holder; b|=p==Caught; }
             return a && b && Holder.Motion==holderMotion && Caught.Motion==caughtMotion
-                && PetContacts.Available(Holder) && PetContacts.Available(Caught);
+                && PetContacts.Available(Holder) && PetContacts.Available(Caught) && !holderMotion.CombatStunned;
         }
         public void Release()
         {
-            holderMotion.Grappling=false; holderMotion.HoldingRival=false;
+            holderMotion.Grappling=holderMotion.HoldingRival=false;
             caughtMotion.Grappling=false;
         }
-        public void Prepare()
+        // Called once per shared 40 Hz physics tick. True requests a non-injuring escape hit.
+        public bool Prepare()
         {
             holderMotion.Grappling=caughtMotion.Grappling=true; holderMotion.HoldingRival=true;
             Holder.Bite.Cancel();
-            // Lizard.Act's body wiggle: opposed front/middle/rear forces bend the
-            // original connected body. A phase offset gives the captive its own struggle.
+            // Preserve the lively connected-body motion throughout the hold.
             phase+=Mathf.Lerp(.035f,.07f,Caught.Pet.Personality.Nervous)*Mathf.PI*2;
             Wiggle(holderMotion,phase,1.8f);
             Wiggle(caughtMotion,phase+1.7f,2.4f);
+            bool preparingEscape=!EscapeAttempted;
+            Caught.Bite.AdvanceCaptured(.025f,preparingEscape);
+            caughtMotion.RivalJaw=Caught.Bite.Jaw; caughtMotion.ContactJaw=true;
+            caughtMotion.RivalBiting=caughtMotion.RivalLunging=caughtMotion.RivalPropelling=caughtMotion.RivalPreparing=caughtMotion.RivalStance=false;
+            if(!preparingEscape) return false;
+            escapeTicks++;
+            // A failed/not-ready attempt is consumed, not retried every tick while held.
+            return EscapeAttempted && Caught.Bite.JawReadyForBite
+                && escapeRandom.NextDouble()<EscapeChance;
+        }
+        public float EscapeChance
+        {
+            get
+            {
+                float holderMass=TotalMass(Holder),caughtMass=TotalMass(Caught);
+                return Caught.Pet.Species.Grappling.EscapeBiteChance*Mathf.Lerp(1,.1f,Mathf.InverseLerp(caughtMass,caughtMass*3,holderMass));
+            }
+        }
+        static float TotalMass(DesktopPet pet)
+        {
+            float mass=0; for(int i=0;i<pet.Motion.BodyCount;i++) mass+=pet.Motion.BodyMass(i);
+            return mass*pet.Config.scale*pet.Config.scale;
         }
         static void Wiggle(PetMotion motion,float phase,float strength)
         {
@@ -55,7 +89,7 @@ namespace CyanPreview
             // Original stretch/relative-momentum escape rules, expressed in holder units.
             if(delta.magnitude/sa>70+caughtMotion.BodyRadius(chunk)*sb/sa
                 || relative.magnitude/sa*caughtMotion.BodyMass(chunk)>30
-                || (allowRandomRelease && random.NextDouble()<.025)) return false;
+                || (allowRandomRelease && random.NextDouble()<.0125)) return false;
             float ma=holderMotion.BodyMass(0)*sa*sa,mb=caughtMotion.BodyMass(chunk)*sb*sb;
             float share=mb/(ma+mb);
             var correction=Vector2.ClampMagnitude(delta,12*Mathf.Min(sa,sb))*.8f;

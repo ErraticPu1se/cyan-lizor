@@ -10,6 +10,7 @@ namespace CyanPreview
         public abstract string Id { get; }
         public abstract string DisplayName { get; }
         public abstract float RivalSightRange { get; }
+        public abstract GrappleTuning Grappling { get; }
         public virtual bool CanCamouflage => false;
         public virtual bool CanTongueFeed => false;
         public virtual float RestPreference => 0;

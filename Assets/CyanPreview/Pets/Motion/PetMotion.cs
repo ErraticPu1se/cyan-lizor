@@ -140,6 +140,7 @@ namespace CyanPreview
                 StepGrabbed();
                 UpdateGraphics(); return;
             }
+            if(Grappling && State==PetMotionState.Charging) ChangeState(PetMotionState.Crawling);
             if(!CombatStunned && !Grappling) UpdateRecoveryAndJumpPlanning();
             var goal = Behavior.Update(Position, surfaces, State == PetMotionState.Crawling);
             hasDestination = goal.HasValue && !CombatStunned && !Grappling;

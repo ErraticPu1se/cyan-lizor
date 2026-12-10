@@ -25,6 +25,7 @@ namespace CyanPreview
         {
             if(!settings.allowFighting || chunk<0 || chunk>=caught.Motion.BodyCount
                 || !PetContacts.Available(holder) || !PetContacts.Available(caught)
+                || holder.Motion.CombatStunned
                 || food.Holder==holder.Config.key || GripFor(holder)!=null || GripFor(caught)!=null) return false;
             float a=0,b=0;
             for(int i=0;i<3;i++) { a+=holder.Motion.BodyMass(i); b+=caught.Motion.BodyMass(i); }
@@ -37,11 +38,35 @@ namespace CyanPreview
         }
         void PrepareGrapples()
         {
+            if(settings.paused) return;
             ValidateGrapples();
-            foreach(var grip in grapples) grip.Prepare();
+            for(int i=grapples.Count-1;i>=0;i--)
+            {
+                var grip=grapples[i];
+                if(grip.Prepare()) EscapeGrip(grip);
+            }
+        }
+        void EscapeGrip(PetGrapple grip)
+        {
+            var captive=grip.Caught; var holder=grip.Holder;
+            int closest=0; float distance=float.MaxValue;
+            for(int i=0;i<holder.Motion.BodyCount;i++)
+            {
+                float d=Vector2.Distance(captive.WorldPosition,holder.Motion.BodyPosition(i)*holder.Config.scale);
+                if(d<distance) { closest=i; distance=d; }
+            }
+            var target=holder.Motion.BodyPosition(closest)*holder.Config.scale;
+            ReleaseGrip(grip);
+            // Lizard.DamageAttackClosestChunk interrupts the holder through stun.
+            // Reuse the desktop zero-damage impact; do not roll another grab here.
+            captive.Bite.EscapeSnap(); captive.Motion.RivalJaw=0; captive.Motion.RivalBiting=true;
+            captive.Motion.BiteToward(captive.Local(target)); captive.Audio?.Bite(true);
+            holder.Motion.ReceiveCombatHit(closest,(target-captive.WorldPosition).normalized);
+            holder.Bite.ReceiveHit(); holder.Conflict.NoticeHit(captive.Pet.Personality.Dominance);
         }
         void SolveGrapples()
         {
+            if(settings.paused) return;
             for(int i=grapples.Count-1;i>=0;i--)
                 if(!grapples[i].Solve()) ReleaseGrip(grapples[i]);
         }
@@ -51,6 +76,7 @@ namespace CyanPreview
             {
                 var a=pets[i]; var b=pets[j];
                 if(engaged.Contains(a.Config.key) || engaged.Contains(b.Config.key)
+                    || a.Motion.Grappling || b.Motion.Grappling
                     || !PetContacts.Available(a) || !PetContacts.Available(b)) continue;
                 int ca=PetContacts.BiteContact(a,b,out _),cb=PetContacts.BiteContact(b,a,out _);
                 if(ca<0 && cb<0) continue;

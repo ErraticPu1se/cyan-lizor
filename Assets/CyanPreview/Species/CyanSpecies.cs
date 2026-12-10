@@ -11,6 +11,7 @@ namespace CyanPreview
         public override MotionTuning Motion { get; } = new MotionTuning();
         public override string Id => "cyan";
         public override float RivalSightRange => 990; // LizardBreeds: creatureTemplate.visualRadius.
+        public override GrappleTuning Grappling { get; } = new GrappleTuning(.72f);
         public override string VoiceSound(int seed) => "LizardVoiceCyan"+"ABC"[(int)((uint)seed%3)];
         // Installed cyan breed values; damage fields deliberately omitted.
         public override BiteTuning Biting { get; } = new BiteTuning(25,0,90,1.4f,.46511626f,12);

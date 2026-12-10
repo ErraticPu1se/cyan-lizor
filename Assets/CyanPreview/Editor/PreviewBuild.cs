@@ -155,6 +155,7 @@ namespace CyanPreview.Editor
                 BiteReadinessChecks.Run();
                 AggressionChecks.Run(context);
                 GrappleChecks.Run(context);
+                GrappleEscapeChecks.Run(context);
                 ContactBiteChecks.Pursuit(context);
                 PickupDiagnosticsChecks.Run(context);
                 DevelopmentInputChecks.Run(context);

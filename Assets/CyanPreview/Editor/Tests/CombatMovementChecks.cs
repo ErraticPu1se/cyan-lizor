@@ -13,7 +13,7 @@ namespace CyanPreview.Editor
             BiteReadinessChecks.Run();
             using(var context=new ReferenceContext(Path.GetFullPath("local-data")))
             {
-                Run(context); AggressionChecks.Run(context); GrappleChecks.Run(context); ContactBiteChecks.Run(context); CombatApproachChecks.Run(context); ContactBiteChecks.Pursuit(context);
+                Run(context); AggressionChecks.Run(context); GrappleChecks.Run(context); GrappleEscapeChecks.Run(context); ContactBiteChecks.Run(context); CombatApproachChecks.Run(context); ContactBiteChecks.Pursuit(context);
                 MultiplePetChecks.CarrierCompetition(context);
             }
             Debug.Log("COMBAT_MOVEMENT_VERIFICATION_PASSED");
@@ -23,7 +23,7 @@ namespace CyanPreview.Editor
             UiRevisionChecks.Run(); ReleasePanelChecks.Verify();
             Verify(); Capture();
             var report=UnityEditor.BuildPipeline.BuildPlayer(new[]{"Assets/Scenes/Preview.unity"},
-                "Builds/CombatMovement4/Lizor.exe",UnityEditor.BuildTarget.StandaloneWindows64,UnityEditor.BuildOptions.None);
+                "Builds/CombatMovement6/Lizor.exe",UnityEditor.BuildTarget.StandaloneWindows64,UnityEditor.BuildOptions.None);
             Check(report.summary.result==UnityEditor.Build.Reporting.BuildResult.Succeeded,"Combat preview build failed");
             Debug.Log("COMBAT_PLAYER_BUILD_PASSED");
         }
@@ -56,11 +56,13 @@ namespace CyanPreview.Editor
                         for(int j=0;j<80;j++) p.Advance(.025f,false,false);
                     }
                     // Exercise the user's normal toggle path, without the debug scuffle trigger.
-                    int gripTicks=0;
+                    int gripTicks=0,holdTicks=0,longestHold=0;
                     for(int tick=0;tick<480;tick++)
                     {
                         Call(host,"SimulatePets",.025f);
-                        if(pets[0].Motion.Grappling || pets[1].Motion.Grappling) gripTicks++;
+                        if(pets[0].Motion.Grappling || pets[1].Motion.Grappling)
+                        { gripTicks++; holdTicks++; longestHold=Math.Max(longestHold,holdTicks); }
+                        else holdTicks=0;
                         foreach(var p in pets) p.Draw();
                         if(tick%10!=0) continue;
                         int frame=tick/10;
@@ -73,6 +75,7 @@ namespace CyanPreview.Editor
                     sheet.Apply(); Directory.CreateDirectory("Builds/Checks"); File.WriteAllBytes("Builds/Checks/combat-movement.png",sheet.EncodeToPNG());
                     Check(gripTicks>=10,"Natural combat capture never sustained a grapple");
                     Debug.Log("COMBAT_GRAPPLE_TICKS "+gripTicks);
+                    Debug.Log("COMBAT_LONGEST_CONTINUOUS_HOLD_TICKS "+longestHold);
                     Debug.Log("COMBAT_CAPTURE_PASSED");
                 }
                 finally

@@ -15,6 +15,7 @@ namespace CyanPreview
         );
         public override string Id => "white";
         public override float RivalSightRange => 1300; // LizardBreeds: creatureTemplate.visualRadius.
+        public override GrappleTuning Grappling { get; } = new GrappleTuning(.7f);
         public override bool CanCamouflage => true;
         public override bool CanTongueFeed => true;
         public override float RestPreference => 1;

@@ -4,6 +4,36 @@ Rival attacks remain non-injuring. The second preview adds sustained grappling,
 separates aggression from incidental bites, and removes the eight-second fight
 cutoff. It does not add HP damage, den healing, or new species relationships.
 
+## Lively hold with later escapes (CombatMovement6, current)
+
+Review `Builds/CombatMovement6/Lizor.exe`. This restores the continuous,
+phase-offset holder/captive body waves from `fighting refine1`, including the
+holder's `ShakePrey` animation throughout the grip. Failed escape attempts no
+longer leave the pair still: the captive continues struggling and swinging.
+
+Release handling retains the dedicated, non-injuring escape bite from preview 5:
+one jaw-ready opportunity per grab, breed/mass-dependent success, and holder stun
+breaking the grip. Its opportunity now varies from 32 to 48 physics ticks
+(0.8-1.2 seconds), instead of the original game's 22-tick response. Spontaneous
+rival release drops from 2.5% to 1.25% per tick. These are deliberate desktop
+pacing choices, not claims of original-game timing. Neither is a fixed hold
+duration; stun, excessive stretch/momentum, pickup and other invalidation can
+still release immediately, and failed escapes can lead to longer holds.
+
+Ordinary attacks remain suppressed while captive. Health remains unchanged,
+and contact biting with fighting disabled is preserved. The attachment solver
+and original within-body connections are unchanged.
+
+Verification on 2026-12-05: combat/UI regressions, rendered capture and Windows
+build passed (`Builds/Checks/lively-hold-preview.log`). The physical attachment
+check now runs for four seconds and verifies movement continues after two
+seconds. Escape checks cover later timing, failure without loss of movement,
+readiness, mass, pause, stun, spontaneous release and unchanged health. The
+12-second host sample recorded 218 grapple ticks (5.45 seconds total), with a
+longest continuous hold of 95 ticks (2.375 seconds). Its frame sheet was visually
+inspected; these measurements are one deterministic sample, not a guaranteed
+duration. Interactive desktop feel remains unverified.
+
 ## Grappling preview (CombatMovement2)
 
 - `PetGrapple` adapts `Lizard.CarryObject`'s mouth anchor, stretch and relative
@@ -91,6 +121,45 @@ the rendered capture and Windows build. Full verification passed in
 feeding fixture update processes the disabled toggle through the same social
 update as the production host. The rendered sample was inspected; interactive
 desktop testing remains unverified.
+
+## Captive response and independent shaking (CombatMovement5)
+
+Checkpoint `f023c16` (`fighting refine1`) contains the preceding combat work.
+This follow-up adapts the pacifying-grab/escape sequence from `Creature.Update`
+and `Lizard.Update` without changing health or calling the room-dependent game
+methods on desktop objects.
+
+- A captive stops ordinary attacks and prepares its jaw through a dedicated
+  40 Hz response. At tick 22 it gets one escape opportunity if its jaw is ready.
+  An unsuccessful or unready opportunity is consumed until a new grab starts.
+- Cyan's base escape chance is 0.72, White's 0.70. The chance drops with the
+  holder/captive mass ratio, including display-scale mass weighting. Desktop
+  rivals remain at full health; no injury multiplier or death behavior is added.
+- A successful escape applies the existing non-injuring impact to the holder's
+  nearest body chunk, releases the grip and readies the captive's ordinary bite
+  delay. Any holder combat stun also invalidates its grip. A simultaneous catch
+  suppresses the captive's ordinary attack; simultaneous-hit order is randomized
+  so roster position does not always grant the first catch opportunity.
+- Holder shaking now uses the breed's wiggle speed, mass-conditioned kicks and
+  declining wiggle factor from `Lizard.Act`. Its independently chosen animation
+  duration uses the breed default of 100-199 ticks at desktop rival intensity 1;
+  a mass mismatch can stop shaking earlier. Ending the animation does not release
+  the grip. The captive's random struggle impulses stop after its response window.
+- The existing world-space attachment solver, stretch/momentum escape thresholds,
+  and 2.5% per-tick rival release chance remain. Pausing freezes the response and
+  grip. This remains a desktop adaptation rather than the complete original AI.
+
+Review `Builds/CombatMovement5/Lizor.exe`. Focused checks cover one-shot success
+and failure, missed readiness, breed/mass chances, pause, ordinary-attack
+suppression, holder stun, settled holding, footing recovery and unchanged health.
+An active grip also cancels a pending jump charge, preventing charge forces from
+continuing during the hold without cancelling existing airborne motion.
+
+Verification on 2026-12-05: full project checks passed (`captive-full.log`).
+After the final incidental-bite and jump-charge guards, focused combat/UI checks,
+rendered capture and Windows build passed again (`captive-charge-final.log`).
+Both logs are in `Builds/Checks`. The final frame sheet was visually inspected;
+interactive desktop playtesting remains unverified.
 
 - Approach, threat display, lunge preparation, lunge and recovery are separate.
   Contact alone no longer stops locomotion; the body-contact solver handles overlap.

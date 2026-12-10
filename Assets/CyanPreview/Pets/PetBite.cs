@@ -48,6 +48,21 @@ namespace CyanPreview
         // Zero-damage rival impact: 30 stun / .9 breed resistance / 3 bite resistance.
         public const int RivalHitStunTicks=11;
         public void ReceiveHit() { recovery=Math.Max(recovery,RivalHitStunTicks); Cancel(); }
+        public void AdvanceCaptured(float seconds,bool struggling)
+        {
+            if(float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<=0) return;
+            clock+=Mathf.Min(seconds,.1f);
+            while(clock>=.025f)
+            {
+                clock-=.025f; if(recovery>0) recovery--; if(lungeDelay>0) lungeDelay--;
+                HomingTicks=preparation=lunge=snap=closeAttempts=stance=0;
+                AdvanceJawDelay();
+                // Lizard.Update's captive response: +0.1 + 0.1 * health.
+                // Desktop rivals remain at full health; this does not apply injury.
+                if(struggling) Jaw=Mathf.Min(1,Jaw+.2f);
+            }
+        }
+        public void EscapeSnap() => Snap(false);
         public BiteDecision Advance(float seconds,bool engaged,bool canBite,bool near,bool contact,bool aligned=true,bool canLunge=true,bool canHome=false)
         {
             HomingTicks=0;

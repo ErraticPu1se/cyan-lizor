@@ -11,6 +11,7 @@ namespace CyanPreview
         public bool ContactJaw { get; set; }
         public bool Grappling { get; set; }
         public bool HoldingRival { get; set; }
+        public bool HeldByRival => Grappling && !HoldingRival;
         public int BodyCount => chunks.Length;
         public Vector2 BodyPosition(int index) => (Vector2)Get(chunks[index],"pos");
         public Vector2 BodyVelocity(int index) => (Vector2)Get(chunks[index],"vel");
