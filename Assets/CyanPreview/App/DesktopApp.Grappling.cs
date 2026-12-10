@@ -43,7 +43,7 @@ namespace CyanPreview
             for(int i=grapples.Count-1;i>=0;i--)
             {
                 var grip=grapples[i];
-                if(grip.Prepare()) EscapeGrip(grip);
+                if(!grip.Holder.PredationFrozen && grip.Prepare()) EscapeGrip(grip);
             }
         }
         void EscapeGrip(PetGrapple grip)
@@ -68,13 +68,15 @@ namespace CyanPreview
         {
             if(settings.paused) return;
             for(int i=grapples.Count-1;i>=0;i--)
-                if(!grapples[i].Solve()) ReleaseGrip(grapples[i]);
+                if(!grapples[i].Holder.PredationFrozen && !grapples[i].Solve(!grapples[i].PreyCarry)) ReleaseGrip(grapples[i]);
         }
         void AdvanceContactBites(float dt,HashSet<string> engaged)
         {
             for(int i=0;i<pets.Count;i++) for(int j=i+1;j<pets.Count;j++)
             {
                 var a=pets[i]; var b=pets[j];
+                if(a.PredationCooldown>0 || b.PredationCooldown>0) continue;
+                if(scuffles.TryGetValue(a.Config.key+"|"+b.Config.key,out var encounter) && encounter.Phase==ScufflePhase.Cooldown) continue;
                 if(engaged.Contains(a.Config.key) || engaged.Contains(b.Config.key)
                     || a.Motion.Grappling || b.Motion.Grappling
                     || !PetContacts.Available(a) || !PetContacts.Available(b)) continue;

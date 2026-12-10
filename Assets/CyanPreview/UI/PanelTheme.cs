@@ -44,6 +44,11 @@ namespace CyanPreview
             Skin.verticalScrollbar.normal.background=Texture(Background);
             Skin.verticalScrollbarThumb.normal.background=Texture(new Color(.24f,.30f,.33f));
             Skin.verticalScrollbarUpButton.fixedHeight=Skin.verticalScrollbarDownButton.fixedHeight=0;
+            Skin.horizontalScrollbar.fixedHeight=9;
+            Skin.horizontalScrollbar.normal.background=Texture(Background);
+            Skin.horizontalScrollbarThumb.normal.background=Texture(new Color(.24f,.30f,.33f));
+            Skin.horizontalScrollbarThumb.hover.background=Skin.horizontalScrollbarThumb.active.background=Texture(Accent);
+            Skin.horizontalScrollbarLeftButton.fixedWidth=Skin.horizontalScrollbarRightButton.fixedWidth=0;
             Title=new GUIStyle(Skin.label) {fontSize=TitleSize}; Title.normal.textColor=Accent;
             PageTitle=new GUIStyle(Skin.label) {fontSize=TitleSize};
             Heading=new GUIStyle(Skin.label) {fontSize=HeadingSize};
@@ -87,6 +92,11 @@ namespace CyanPreview
             var layout=new GUILayoutOption[options.Length+2]; layout[0]=GUILayout.MinHeight(40); layout[1]=GUILayout.MinWidth(0);
             Array.Copy(options,0,layout,2,options.Length);
             var rect=GUILayoutUtility.GetRect(content,style,layout);
+            return Button(rect,text,style);
+        }
+        public bool Button(Rect rect,string text,GUIStyle style)
+        {
+            var content=new GUIContent(text);
             int id=GUIUtility.GetControlID(GUI.enabled?FocusType.Keyboard:FocusType.Passive);
             string name="lizor-button-"+id;
             GUI.SetNextControlName(name);

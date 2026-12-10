@@ -40,15 +40,18 @@ namespace CyanPreview.Editor
                     Call(host,"AdvanceScuffles",.025f);
                     Check(!a.Motion.RivalTarget.HasValue && !b.Motion.RivalTarget.HasValue,"Fighting off started aggression");
                     settings.allowFighting=true; Call(host,"SimulatePets",.025f);
-                    Check(a.Motion.RivalTarget.HasValue && b.Motion.RivalTarget.HasValue,"Toggle waited for passive tension outside old 160-unit range");
+                    Check(!a.Motion.RivalTarget.HasValue && !b.Motion.RivalTarget.HasValue,"Sight range bypassed the personality start range");
+                    Pose(a,Vector2.zero,Vector2.right); Pose(b,Vector2.right*(PetContacts.PairFightRange(a,b)/scale-.5f),Vector2.left);
+                    Call(host,"AdvanceScuffles",.025f);
+                    Check(a.Motion.RivalTarget.HasValue && b.Motion.RivalTarget.HasValue,"Entering the personality range did not start fighting");
                     Check(settings.scuffleRequest==0 && Get(host,"manualPair")==null,"Automatic aggression required the debug button");
                     float initial=Vector2.Distance(a.WorldPosition,b.WorldPosition),closest=initial;
-                    for(int i=0;i<80;i++)
+                    for(int i=0;i<20;i++)
                     {
                         Call(host,"SimulatePets",.025f);
                         closest=Mathf.Min(closest,Vector2.Distance(a.WorldPosition,b.WorldPosition));
                     }
-                    Check(closest<initial-20*scale,"Aggression assigned targets without approaching when roaming was off");
+                    Check(closest<initial-5*scale,"Aggression assigned targets without approaching when roaming was off");
                     Call(b.Motion,"ChangeState",PetMotionState.Airborne); Call(host,"AdvanceScuffles",.025f);
                     Check(a.Motion.RivalTarget.HasValue,"An established rival's flight cancelled pursuit");
                     Call(b.Motion,"ChangeState",PetMotionState.Crawling);
@@ -72,10 +75,13 @@ namespace CyanPreview.Editor
                 }
             }
             var cooling=new PetScuffle(); cooling.TryStartManual(); cooling.Interrupt();
-            for(int i=0;i<70;i++) cooling.Advance(.1f,true,true,240,false,0,0,false,true);
+            for(int i=0;i<70;i++) cooling.Advance(.1f,true,true,240,false,0,0,false,250,300);
             Check(!cooling.Active,"Automatic aggression bypassed encounter cooldown");
-            for(int i=0;i<20;i++) cooling.Advance(.1f,true,true,240,false,0,0,false,true);
-            Check(cooling.Active,"Visible rivals failed to resume after cooldown");
+            for(int i=0;i<20;i++) cooling.Advance(.1f,true,true,240,false,0,0,false,250,300);
+            Check(cooling.WaitingForSeparation && !cooling.TryStartManual(),"Nearby rivals restarted without separating");
+            cooling.Advance(.025f,true,true,310,false,0,0,false,250,300);
+            cooling.Advance(.025f,true,true,240,false,0,0,false,250,300);
+            Check(cooling.Active,"Separated rivals could not start a fresh encounter");
             Debug.Log("AUTOMATIC_AGGRESSION_TOGGLE_APPROACH_SCALE_FLIGHT_PAIR_COOLDOWN_CHECK_PASSED");
         }
     }

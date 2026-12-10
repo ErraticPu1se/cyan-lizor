@@ -149,6 +149,15 @@ namespace CyanPreview.Editor
                 food.Cancel(); pet.Tongue.Advance(1, m.MouthPosition,Vector2.right,null,null);
                 for(int i=0;i<10;i++) pet.Tongue.Advance(.1f,m.MouthPosition,Vector2.right,null,null);
                 Check(pet.Tongue.TryStartCurious(m.MouthPosition,Vector2.right,m.MouthPosition+Vector2.right*80,50),"Could not restart test flick");
+                m.RivalTarget=m.Position+Vector2.right*200;
+                pet.AfterFlickTarget=latest;
+                Call(host,"AdvanceTongue",pet,.025f);
+                Check(!pet.Tongue.Active && !m.TongueActive && !pet.AfterFlickTarget.HasValue,"Rival fight did not cancel curious tongue");
+                Call(host,"CursorClick",pet,target);
+                Check(!pet.PendingTongueClick.HasValue && !pet.Tongue.Active,"Rival fight accepted another tongue click");
+                m.RivalTarget=null;
+                for(int i=0;i<25;i++) pet.Tongue.Advance(.025f,m.MouthPosition,Vector2.right,null,null);
+                Check(pet.Tongue.TryStartCurious(m.MouthPosition,Vector2.right,m.MouthPosition+Vector2.right*80,50),"Tongue failed to recover after rival fight");
                 m.BeginGrab(m.Position); Call(host,"AdvanceTongue",pet,.025f);
                 Check(!pet.Tongue.Active&&!m.TongueActive,"Grab did not interrupt curious flick");
             }

@@ -44,6 +44,13 @@ namespace CyanPreview.Editor
                     Check(PetContacts.ApproachSpeed(a,b)==.2f,"Frontal confrontation did not slow");
                     Pose(b,new Vector2(100,0),Vector2.right); Check(PetContacts.ApproachSpeed(a,b)==.8f,"Rear pursuit did not close distance");
                     Pose(b,new Vector2(240,0),Vector2.left); Check(PetContacts.ApproachSpeed(a,b)==.8f,"Distant approach did not accelerate");
+                    var settings=(DesktopSettings)Get(host,"settings"); settings.allowFighting=true;
+                    var fights=(Dictionary<string,PetScuffle>)Get(host,"scuffles"); fights.Clear();
+                    var fight=new PetScuffle(); Check(fight.TryStartManual(),"Could not start distance fixture"); fights.Add("a|b",fight);
+                    Call(host,"AdvanceScuffles",.025f);
+                    float expectedJaw=Mathf.InverseLerp(400,115,240);
+                    Check(Mathf.Abs(a.Bite.Jaw-expectedJaw)<.001f && Mathf.Abs(b.Bite.Jaw-expectedJaw)<.001f,"Host rival jaw used body contact distance or world scale");
+                    settings.allowFighting=false;
                     Call(host,"ConfigureRival",a,b,false,false);
                     Check(a.Motion.Behavior.TaskRunSpeed==.8f,"Host did not apply combat speed");
                     for(int i=0;i<40;i++) a.Motion.Behavior.Update(a.Motion.Position,a.Surfaces);

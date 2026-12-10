@@ -10,9 +10,9 @@ namespace CyanPreview
         readonly Dictionary<string,uint> calls=new Dictionary<string,uint>(),steps=new Dictionary<string,uint>();
         readonly HashSet<string> live=new HashSet<string>(),heard=new HashSet<string>(),stepped=new HashSet<string>();
         readonly List<string> removed=new List<string>();
-        static bool Available(DesktopPet p) => !p.Feeding.Active && !p.Feeding.Frozen && !p.FollowingFood &&
+        static bool Available(DesktopPet p) => !p.PredationBusy && !p.HiddenForRespawn && !p.Feeding.Active && !p.Feeding.Frozen && !p.FollowingFood &&
             !p.Motion.RivalTarget.HasValue && !p.Motion.Behavior.HoldPosition && !p.Motion.Behavior.TaskTarget.HasValue && (p.Motion.State==PetMotionState.Crawling || p.Motion.State==PetMotionState.Grabbed);
-        static bool Observable(DesktopPet p) => !p.Feeding.Frozen && !p.Feeding.UsingRoute;
+        static bool Observable(DesktopPet p) => !p.HiddenForRespawn && !p.Den.Active && !p.Feeding.Frozen && !p.Feeding.UsingRoute;
         public void Advance(IReadOnlyList<DesktopPet> pets,bool paused,float dt=.025f)
         {
             live.Clear(); heard.Clear(); stepped.Clear();

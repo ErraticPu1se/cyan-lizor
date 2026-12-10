@@ -9,14 +9,15 @@ namespace CyanPreview
         public readonly int DelayTicks;
         public readonly float LungeRange, LungeSpeed, CrouchMovement, LungeChance, DoubleLungeDelayChance;
         public readonly int PreparationTicks, LungeDelayTicks;
-        public readonly int LungeTicks=20, PropulsionTicks=10, RecoveryTicks=40;
+        public readonly int LungeTicks=20, PropulsionTicks, RecoveryTicks;
         public BiteTuning(float forward,float radiusBonus,float attemptRadius,float homing,float chance,int delayTicks,
             float lungeRange=130,float lungeSpeed=4.5f,int preparationTicks=35,float crouchMovement=-.3f,
-            float lungeChance=1f/30,int lungeDelayTicks=110,float doubleLungeDelayChance=.8f)
+            float lungeChance=1f/30,int lungeDelayTicks=110,float doubleLungeDelayChance=.8f,int propulsionTicks=10,int recoveryTicks=40)
         {
             Forward=forward; RadiusBonus=radiusBonus; AttemptRadius=attemptRadius; Homing=homing; Chance=chance; DelayTicks=delayTicks;
             LungeRange=lungeRange; LungeSpeed=lungeSpeed; PreparationTicks=preparationTicks; CrouchMovement=crouchMovement;
             LungeChance=lungeChance; LungeDelayTicks=lungeDelayTicks; DoubleLungeDelayChance=doubleLungeDelayChance;
+            PropulsionTicks=propulsionTicks; RecoveryTicks=recoveryTicks;
         }
     }
     // One jaw and random stream per runtime pet, on the same 40 Hz clock as locomotion.
@@ -63,10 +64,11 @@ namespace CyanPreview
             }
         }
         public void EscapeSnap() => Snap(false);
-        public BiteDecision Advance(float seconds,bool engaged,bool canBite,bool near,bool contact,bool aligned=true,bool canLunge=true,bool canHome=false)
+        public BiteDecision Advance(float seconds,bool engaged,bool canBite,bool near,bool contact,bool aligned=true,bool canLunge=true,bool canHome=false,float? rivalDistance=null)
         {
             HomingTicks=0;
             if(float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<=0) return BiteDecision.None;
+            if(rivalDistance.HasValue && (float.IsNaN(rivalDistance.Value)||float.IsInfinity(rivalDistance.Value)||rivalDistance.Value<0)) return BiteDecision.None;
             clock+=Mathf.Min(seconds,.1f); BiteDecision decision=BiteDecision.None;
             while(clock>=.025f)
             {
@@ -78,6 +80,9 @@ namespace CyanPreview
                 { Jaw=0; preparation=0; lunge=0; stance=0; AdvanceJawDelay(); continue; }
                 AdvanceJawDelay();
                 if(!canLunge) { lunge=0; preparation=0; stance=0; }
+                // LizardAI.AggressiveBehavior sets the visible rival's jaw from head distance.
+                if(rivalDistance.HasValue && lunge==0 && preparation==0)
+                    Jaw=Mathf.InverseLerp(400,90+tuning.Forward,rivalDistance.Value);
                 if(lunge>0)
                 {
                     lunge--; Jaw=1;
@@ -98,7 +103,7 @@ namespace CyanPreview
                     continue;
                 }
                 closeAttempts=0;
-                if(!near) { preparation=0; stance=0; Jaw=Mathf.Max(0,Jaw-.05f); continue; }
+                if(!near) { preparation=0; stance=0; if(!rivalDistance.HasValue) Jaw=Mathf.Max(0,Jaw-.05f); continue; }
                 if(preparation>0)
                 {
                     if(!canLunge || !aligned) { preparation=0; continue; }
@@ -111,7 +116,7 @@ namespace CyanPreview
                     continue;
                 }
                 // Ready the jaw on approach, including flight; only a grounded, aligned pet lunges.
-                Jaw=Mathf.Min(1,Jaw+.05f);
+                if(!rivalDistance.HasValue) Jaw=Mathf.Min(1,Jaw+.05f);
                 if(canHome && canLunge && aligned && JawReadyForBite && decision!=BiteDecision.Hit && decision!=BiteDecision.Miss)
                 { HomingTicks++; decision=BiteDecision.Home; }
                 if(!canLunge || !aligned) { preparation=0; continue; }

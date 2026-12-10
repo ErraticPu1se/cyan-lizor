@@ -26,7 +26,7 @@ namespace CyanPreview
             var b=pets.Find(p=>p.Config.key==settings.scuffleSecond);
             if(!settings.allowFighting || settings.paused) { manualMessage="Enable fighting and resume the pets first."; return; }
             if(a==null || b==null || a==b) { manualMessage="Choose two different active pets."; return; }
-            if(manualPair!=null) { manualMessage="A test scuffle is already running."; return; }
+            if(manualPair!=null) { manualMessage="A test scuffle is already running."; return; } if(a.PredationBusy || b.PredationBusy || a.PredationCooldown>0 || b.PredationCooldown>0) { manualMessage="Wait until both pets finish carrying or recovering."; return; }
             if(food.Owner==FoodOwner.Placing || a.Feeding.UsingRoute || b.Feeding.UsingRoute || a.Input.CapturesPointer || b.Input.CapturesPointer
                 || a.Motion.State!=PetMotionState.Crawling || b.Motion.State!=PetMotionState.Crawling)
             { manualMessage="Wait until both pets are on a surface, released, and back from their den."; return; }
@@ -66,6 +66,7 @@ namespace CyanPreview
             { manualPair=null; manualMessage="Scuffle cancelled because a pet was removed or rebuilt."; socialRefresh=0; }
             foreach(var p in pets)
             {
+                if(p.PredationBusy || p.HiddenForRespawn) continue;
                 p.Conflict.Advance(settings.paused?0:dt);
                 if(p.Motion.RivalTarget.HasValue) { p.Motion.Behavior.TaskTarget=p.Feeding.Target; p.Motion.Behavior.HoldPosition=p.Feeding.UsingRoute; }
                 p.Motion.Behavior.TaskRunSpeed=null;
@@ -74,21 +75,25 @@ namespace CyanPreview
             }
             socialStates=pets.ConvertAll(p=>new PetSocialStatus {key=p.Config.key,state=settings.allowFighting?"Calm":"Fighting off"}).ToArray();
             var engaged=new HashSet<string>();
+            foreach(var p in pets) if(p.PredationBusy || p.HiddenForRespawn) engaged.Add(p.Config.key);
             for(int i=0;i<pets.Count;i++) for(int j=i+1;j<pets.Count;j++)
             {
                 var a=pets[i]; var b=pets[j]; string key=a.Config.key+"|"+b.Config.key;
                 if(!scuffles.TryGetValue(key,out var fight)) { fight=new PetScuffle(); scuffles.Add(key,fight); }
                 bool carrierCompetition=food.Owner==FoodOwner.Pet && (food.Holder==a.Config.key || food.Holder==b.Config.key);
-                bool eligible=(food.Owner!=FoodOwner.Pet || carrierCompetition || key==manualPair) && !settings.paused && (manualPair==null || key==manualPair || (!ManualMember(a) && !ManualMember(b))) && food.Owner!=FoodOwner.Placing && !a.Feeding.UsingRoute && !b.Feeding.UsingRoute
+                bool eligible=a.PredationCooldown<=0 && b.PredationCooldown<=0 && (food.Owner!=FoodOwner.Pet || carrierCompetition || key==manualPair) && !settings.paused && (manualPair==null || key==manualPair || (!ManualMember(a) && !ManualMember(b))) && food.Owner!=FoodOwner.Placing && !a.Feeding.UsingRoute && !b.Feeding.UsingRoute
                     && CanRemainInScuffle(a,carrierCompetition || fight.Active) && CanRemainInScuffle(b,carrierCompetition || fight.Active)
                     && (fight.Active || (!HasOtherActiveRival(a,key) && !HasOtherActiveRival(b,key)))
                     && !a.Input.CapturesPointer && !b.Input.CapturesPointer && !engaged.Contains(a.Config.key) && !engaged.Contains(b.Config.key);
                 float scale=(a.Config.scale+b.Config.scale)*.5f;
-                fight.Advance(dt,settings.allowFighting,eligible,Mathf.Min(Vector2.Distance(a.WorldPosition,PetContacts.TargetPoint(a,b)),Vector2.Distance(b.WorldPosition,PetContacts.TargetPoint(b,a)))/scale,
+                float headDistance=Vector2.Distance(a.WorldPosition,b.WorldPosition);
+                bool wasActive=fight.Active;
+                fight.Advance(dt,settings.allowFighting,eligible,headDistance/scale,
                     food.Owner==FoodOwner.Pet || food.Owner==FoodOwner.Loose,
                     (a.Pet.Personality.Aggression+b.Pet.Personality.Aggression)*.5f,
                     Mathf.Abs(a.Pet.Personality.Dominance-b.Pet.Personality.Dominance),carrierCompetition,
-                    Vector2.Distance(a.WorldPosition,b.WorldPosition)<Mathf.Max(a.Pet.Species.RivalSightRange*a.Config.scale,b.Pet.Species.RivalSightRange*b.Config.scale));
+                    PetContacts.PairFightRange(a,b)/scale,PetContacts.EscapeRange(a,b)/scale,a.Conflict.HasYielded || b.Conflict.HasYielded);
+                if(!wasActive && fight.Active && key!=manualPair) ChooseHunt(fight,a,b);
                 if(key==manualPair && fight.Active) manualMessage="Test scuffle: "+fight.Phase;
                 if(key==manualPair && !fight.Active)
                 {
@@ -102,14 +107,36 @@ namespace CyanPreview
                 }
                 if(!fight.Active) continue;
                 engaged.Add(a.Config.key); engaged.Add(b.Config.key);
+                if(fight.HunterKey!=null)
+                {
+                    var hunter=fight.HunterKey==a.Config.key?a:b; var prey=hunter==a?b:a;
+                    AdvanceHunt(fight,hunter,prey,dt);
+                    socialStates[i].state=a==hunter?"Approaching":"Retreating";
+                    socialStates[j].state=b==hunter?"Approaching":"Retreating";
+                    continue;
+                }
+                ObserveSpeciesFear(a,b,dt,false);
+                ObserveSpeciesFear(b,a,dt,false);
+                if((PetContacts.Fear(a,b)>0 || PetContacts.Fear(b,a)>0) && !a.Conflict.HasYielded && !b.Conflict.HasYielded)
+                {
+                    ConfigureCaution(a,b); ConfigureCaution(b,a);
+                    socialStates[i].state=socialStates[j].state="Watching";
+                    continue;
+                }
                 float distance=Vector2.Distance(a.WorldPosition,b.WorldPosition)/scale;
                 if(food.Holder!=a.Config.key) a.Conflict.ObserveThreat(dt,b.Pet.Personality.Dominance,distance<180 && (b.Bite.Displaying||b.Bite.Threatening||b.Bite.Lunging),!a.Motion.Grappling && a.Motion.State==PetMotionState.Crawling && a.Motion.GripCount>0);
                 if(food.Holder!=b.Config.key) b.Conflict.ObserveThreat(dt,a.Pet.Personality.Dominance,distance<180 && (a.Bite.Displaying||a.Bite.Threatening||a.Bite.Lunging),!b.Motion.Grappling && b.Motion.State==PetMotionState.Crawling && b.Motion.GripCount>0);
                 if(a.Conflict.HasYielded || b.Conflict.HasYielded)
                 {
                     a.Bite.Cancel(); b.Bite.Cancel();
-                    if(!a.Conflict.Retreating && !b.Conflict.Retreating) { fight.Interrupt(); continue; }
+                    var grip=GripFor(a); if(grip!=null) ReleaseGrip(grip);
+                    if(headDistance>=PetContacts.EscapeRange(a,b))
+                    {
+                        if(a.Conflict.Retreating && !a.Conflict.AvoidingSpecies) a.Conflict.CompleteRetreat();
+                        if(b.Conflict.Retreating && !b.Conflict.AvoidingSpecies) b.Conflict.CompleteRetreat();
+                    }
                     ConfigureRetreat(a,b); ConfigureRetreat(b,a);
+                    if(!a.Conflict.Retreating && !b.Conflict.Retreating) { fight.Interrupt(); continue; }
                     socialStates[i].state=a.Conflict.Retreating?"Retreating":"Watching";
                     socialStates[j].state=b.Conflict.Retreating?"Retreating":"Watching";
                     continue;
@@ -122,8 +149,8 @@ namespace CyanPreview
                 bool canA=food.Holder!=a.Config.key && PetContacts.Available(a) && !a.Motion.CombatStunned && !a.Motion.HoldingRival;
                 bool canB=food.Holder!=b.Config.key && PetContacts.Available(b) && !b.Motion.CombatStunned && !b.Motion.HoldingRival;
                 // Decide both jaws from the same contact snapshot; order never chooses a winner.
-                var decisionA=a.Motion.HeldByRival?BiteDecision.None:a.Bite.Advance(dt,true,canA,nearA,contactA>=0,a.Motion.FacingRival(a.Local(targetA)),a.Motion.State==PetMotionState.Crawling && a.Motion.GripCount>0, Vector2.Distance(a.WorldPosition,targetA)<=a.Pet.Species.Biting.AttemptRadius*a.Config.scale);
-                var decisionB=b.Motion.HeldByRival?BiteDecision.None:b.Bite.Advance(dt,true,canB,nearB,contactB>=0,b.Motion.FacingRival(b.Local(targetB)),b.Motion.State==PetMotionState.Crawling && b.Motion.GripCount>0, Vector2.Distance(b.WorldPosition,targetB)<=b.Pet.Species.Biting.AttemptRadius*b.Config.scale);
+                var decisionA=a.Motion.HeldByRival?BiteDecision.None:a.Bite.Advance(dt,true,canA,nearA,contactA>=0,a.Motion.FacingRival(a.Local(targetA)),a.Motion.State==PetMotionState.Crawling && a.Motion.GripCount>0, Vector2.Distance(a.WorldPosition,targetA)<=a.Pet.Species.Biting.AttemptRadius*a.Config.scale,headDistance/a.Config.scale);
+                var decisionB=b.Motion.HeldByRival?BiteDecision.None:b.Bite.Advance(dt,true,canB,nearB,contactB>=0,b.Motion.FacingRival(b.Local(targetB)),b.Motion.State==PetMotionState.Crawling && b.Motion.GripCount>0, Vector2.Distance(b.WorldPosition,targetB)<=b.Pet.Species.Biting.AttemptRadius*b.Config.scale,headDistance/b.Config.scale);
                 // A simultaneous catch suppresses the other's ordinary attack; do not
                 // let roster order always decide which mouth gets the first chance.
                 if(decisionA==BiteDecision.Hit && decisionB==BiteDecision.Hit && grappleRandom.Next(2)==0)
@@ -137,6 +164,8 @@ namespace CyanPreview
             foreach(var pet in pets) if(!engaged.Contains(pet.Config.key) && !pet.Motion.HeldByRival)
             { pet.Conflict.Cancel(); pet.Bite.Advance(dt,false,false,false,false); pet.Bite.Cancel(); pet.Motion.RivalLunging=false; }
 
+            for(int i=0;i<pets.Count;i++) if(pets[i].PredationBusy)
+            { socialStates[i].active=true; socialStates[i].state=pets[i].HiddenForRespawn?"Cooldown":pets[i].Motion.HoldingRival?"Holding":"Struggling"; }
             socialRefresh-=dt;
             if(socialRefresh<=0 && !string.IsNullOrEmpty(settingsFile))
             {
@@ -181,21 +210,33 @@ namespace CyanPreview
             pet.Motion.Behavior.TaskTarget=target;
             pet.Motion.AutonomousJumps=pursuingCarrier && pet.Pet.Species.Movement.CanPropel && !pet.Motion.Behavior.HoldPosition;
         }
+        static void ObserveSpeciesFear(DesktopPet pet,DesktopPet rival,float dt,bool pursued)
+        {
+            float fear=PetContacts.Fear(pet,rival); if(fear<=0) return;
+            float distance=Vector2.Distance(pet.WorldPosition,rival.WorldPosition);
+            pet.Conflict.ObserveFear(dt,fear,distance/(pet.Motion.BodyLength*pet.Config.scale),pursued,
+                rival.Bite.Threatening || rival.Bite.Lunging || rival.Bite.Snapping);
+            pet.Conflict.ObserveSeparation(dt,distance>=PetContacts.EscapeRange(pet,rival));
+        }
+        static void ConfigureCaution(DesktopPet pet,DesktopPet rival)
+        {
+            pet.Bite.Cancel(); pet.Motion.RivalJaw=0; pet.Motion.RivalTarget=null;
+            pet.Motion.RivalLunging=pet.Motion.RivalPropelling=pet.Motion.RivalStance=pet.Motion.RivalPreparing=pet.Motion.RivalRecovering=pet.Motion.RivalBiting=false;
+            pet.Motion.Behavior.HoldPosition=false;
+            pet.Motion.LookAt(pet.Local(rival.WorldPosition));
+        }
         void ConfigureRetreat(DesktopPet pet,DesktopPet rival)
         {
             if(food.Holder==pet.Config.key) { ConfigureRival(pet,rival,false,false); return; }
             var motion=pet.Motion;
-            if(pet.Conflict.Retreating && !pet.Conflict.Destination.HasValue)
-            {
-                var away=motion.Position-pet.Local(rival.WorldPosition);
-                pet.Conflict.Destination=pet.Den.Nearest(motion.Position+(away.sqrMagnitude>.01f?away.normalized:Vector2.right)*motion.BodyLength*2,out _);
-            }
+            if(pet.Conflict.Retreating)
+                pet.Conflict.RetreatTarget(motion.Position,pet.Local(rival.WorldPosition),PetContacts.EscapeRange(pet,rival)/pet.Config.scale,motion.BodyLength,pet.Den);
             motion.RivalTarget=pet.Conflict.Retreating?pet.Conflict.Destination:pet.Local(rival.WorldPosition);
             motion.RivalLunging=motion.RivalPropelling=motion.RivalStance=motion.RivalPreparing=motion.RivalRecovering=motion.RivalBiting=false;
             motion.RivalJaw=0; motion.RivalPursuingCarrier=false; motion.AutonomousJumps=false;
             motion.Behavior.HoldPosition=!pet.Conflict.Retreating;
             motion.Behavior.TaskTarget=pet.Conflict.Destination;
-            motion.Behavior.TaskRunSpeed=.35f;
+            motion.Behavior.TaskRunSpeed=pet.Conflict.RetreatSpeed;
         }
         void ApplyBite(DesktopPet attacker,DesktopPet defender,BiteDecision decision,int contact)
         {

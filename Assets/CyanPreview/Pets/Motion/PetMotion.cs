@@ -24,6 +24,7 @@ namespace CyanPreview
         readonly Array connections;
         readonly object graphics;
         readonly MovementCapabilities capabilities;
+        readonly float bodySpacing;
         readonly System.Random jumpRandom, headColorRandom;
         int jumpWait = 320, poseTicks;
         readonly Vector2[] restingPose = new Vector2[3];
@@ -86,11 +87,13 @@ namespace CyanPreview
             var body = (Array)Get(pet.Lizard, "bodyChunks");
             for (int i = 0; i < 3; i++) chunks[i] = body.GetValue(i);
             connections = (Array)Get(pet.Lizard, "bodyChunkConnections");
+            var breed=Get(pet.Lizard,"lizardParams");
+            bodySpacing=17*(float)Get(breed,"bodyLengthFac")*((float)Get(breed,"bodySizeFac")+1)/2;
             var origin = surfaces.Nearest(Vector2.zero, out var normal) + normal * 14;
             var tangent = normal == Vector2.zero ? Vector2.right : new Vector2(normal.y, -normal.x);
             for (int i = 0; i < 3; i++)
             {
-                Set(chunks[i], "pos", origin - tangent * i * 17);
+                Set(chunks[i], "pos", origin - tangent * i * bodySpacing);
                 Set(chunks[i], "lastPos", Get(chunks[i], "pos"));
                 Set(chunks[i], "vel", Vector2.zero);
             }
@@ -109,7 +112,7 @@ namespace CyanPreview
             var tail = (Array)Get(graphics, "tail");
             for (int i = 0; i < tail.Length; i++)
             {
-                var p = origin - tangent * (34 + (i + 1) * 8);
+                var p = origin - tangent * (bodySpacing*2 + (i + 1) * 8);
                 Set(tail.GetValue(i), "pos", p); Set(tail.GetValue(i), "lastPos", p); Set(tail.GetValue(i), "vel", Vector2.zero);
             }
             UpdateGraphics();
@@ -143,7 +146,7 @@ namespace CyanPreview
             if(Grappling && State==PetMotionState.Charging) ChangeState(PetMotionState.Crawling);
             if(!CombatStunned && !Grappling) UpdateRecoveryAndJumpPlanning();
             var goal = Behavior.Update(Position, surfaces, State == PetMotionState.Crawling);
-            hasDestination = goal.HasValue && !CombatStunned && !Grappling;
+            hasDestination = goal.HasValue && !CombatStunned && (!Grappling || CarryingPrey);
             if (goal.HasValue) destination = goal.Value;
             Set(Get(pet.Lizard, "AI"), "runSpeed", Behavior.RunSpeed);
             StepBody(out var tangent,out var normal);

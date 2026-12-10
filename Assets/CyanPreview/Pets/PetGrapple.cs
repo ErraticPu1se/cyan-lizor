@@ -12,6 +12,7 @@ namespace CyanPreview
     public sealed class PetGrapple
     {
         public readonly DesktopPet Holder, Caught;
+        public bool PreyCarry { get; set; }
         readonly PetMotion holderMotion, caughtMotion;
         readonly int chunk;
         readonly System.Random random;
@@ -35,17 +36,22 @@ namespace CyanPreview
             bool a=false,b=false;
             foreach(var p in pets) { a|=p==Holder; b|=p==Caught; }
             return a && b && Holder.Motion==holderMotion && Caught.Motion==caughtMotion
-                && PetContacts.Available(Holder) && PetContacts.Available(Caught) && !holderMotion.CombatStunned;
+                && (PreyCarry ? !Holder.HiddenForRespawn && !Caught.HiddenForRespawn
+                    && !Holder.Input.CapturesPointer && !Caught.Input.CapturesPointer
+                    && holderMotion.State!=PetMotionState.Grabbed && caughtMotion.State!=PetMotionState.Grabbed
+                    : PetContacts.Available(Holder) && PetContacts.Available(Caught)) && !holderMotion.CombatStunned;
         }
         public void Release()
         {
             holderMotion.Grappling=holderMotion.HoldingRival=false;
+            holderMotion.CarryingPrey=false;
             caughtMotion.Grappling=false;
         }
         // Called once per shared 40 Hz physics tick. True requests a non-injuring escape hit.
         public bool Prepare()
         {
             holderMotion.Grappling=caughtMotion.Grappling=true; holderMotion.HoldingRival=true;
+            holderMotion.CarryingPrey=PreyCarry;
             Holder.Bite.Cancel();
             // Preserve the lively connected-body motion throughout the hold.
             phase+=Mathf.Lerp(.035f,.07f,Caught.Pet.Personality.Nervous)*Mathf.PI*2;

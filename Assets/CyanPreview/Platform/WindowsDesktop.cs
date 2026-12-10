@@ -280,23 +280,42 @@ namespace CyanPreview
         { get { GetWindowThreadProcessId(GetForegroundWindow(), out var pid); return pid == controllerPid; } }
         public bool ControllerAlive
         { get { try { using (var process = Process.GetProcessById(controllerPid)) return !process.HasExited; } catch (ArgumentException) { return false; } } }
+        readonly List<DesktopWindow> screenWindows = new List<DesktopWindow>();
+        readonly StringBuilder windowClass = new StringBuilder(64);
+        EnumProc snapshotCallback;
+        // Main-thread snapshot, valid until the next capture. Preserve front-to-back ordering.
+        public IReadOnlyList<DesktopWindow> SnapshotScreen()
+        {
+            screenWindows.Clear();
+            if (snapshotCallback == null) snapshotCallback = CaptureWindow;
+            EnumWindows(snapshotCallback, IntPtr.Zero);
+            return screenWindows;
+        }
+        bool CaptureWindow(IntPtr window, IntPtr unused)
+        {
+            GetWindowThreadProcessId(window, out var pid);
+            if (pid == ownPid || pid == controllerPid || !IsWindowVisible(window) || IsIconic(window)) return true;
+            if (GetCloaked(window, 14, out int cloaked, 4) == 0 && cloaked != 0) return true;
+            if ((GetWindowLong(window, -20) & ExToolWindow) != 0) return true;
+            windowClass.Clear(); GetClassName(window, windowClass, windowClass.Capacity);
+            string name = windowClass.ToString();
+            if (name == "Progman" || name == "WorkerW" || name == "Shell_TrayWnd") return true;
+            if (GetFrame(window, 9, out var rect, 16) != 0 && !GetWindowRect(window, out rect)) return true;
+            var bounds = Convert(rect);
+            if (bounds.width >= 100 && bounds.height >= 60 && bounds.Overlaps(WorkArea))
+                screenWindows.Add(new DesktopWindow(window.ToInt64(), bounds));
+            return true;
+        }
+        public static void TransformSnapshot(IReadOnlyList<DesktopWindow> screen, Rect workArea, float scale, List<DesktopWindow> result)
+        {
+            result.Clear();
+            for (int i = 0; i < screen.Count; i++)
+                result.Add(new DesktopWindow(screen[i].Id, DesktopCoordinates.ToWorld(screen[i].Bounds, workArea, scale)));
+        }
         public List<DesktopWindow> Snapshot(float scale)
         {
             var result = new List<DesktopWindow>();
-            EnumWindows((window, unused) =>
-            {
-                GetWindowThreadProcessId(window, out var pid);
-                if (pid == ownPid || pid == controllerPid || !IsWindowVisible(window) || IsIconic(window)) return true;
-                if (GetCloaked(window, 14, out int cloaked, 4) == 0 && cloaked != 0) return true;
-                if ((GetWindowLong(window, -20) & ExToolWindow) != 0) return true;
-                var name = new StringBuilder(64); GetClassName(window, name, name.Capacity);
-                if (name.ToString() == "Progman" || name.ToString() == "WorkerW" || name.ToString() == "Shell_TrayWnd") return true;
-                if (GetFrame(window, 9, out var rect, 16) != 0 && !GetWindowRect(window, out rect)) return true;
-                var bounds = Convert(rect);
-                if (bounds.width >= 100 && bounds.height >= 60 && bounds.Overlaps(WorkArea))
-                    result.Add(new DesktopWindow(window.ToInt64(), DesktopCoordinates.ToWorld(bounds, WorkArea, scale)));
-                return true;
-            }, IntPtr.Zero);
+            TransformSnapshot(SnapshotScreen(), WorkArea, scale, result);
             return result;
         }
         public void Dispose()

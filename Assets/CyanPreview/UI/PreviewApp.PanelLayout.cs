@@ -112,7 +112,7 @@ namespace CyanPreview
             if(theme.Button("English",Localization.Language=="en"?theme.Selected:GUI.skin.button)) Localization.Select("en");
             if(theme.Button("简体中文",Localization.Language=="zh-CN"?theme.Selected:GUI.skin.button)) Localization.Select("zh-CN");
             GUILayout.EndHorizontal();
-            DrawGlobalControls(); DrawFightingTest(); Divider();
+            DrawGlobalControls(); Divider();
             if(theme.Button(Localization.Text("Manage installation"))) { installationOpen=true; applicationSettings=false; }
             GUILayout.EndVertical();
             if(columns) GUILayout.Space(48); else Divider();
@@ -120,7 +120,7 @@ namespace CyanPreview
             GUILayout.Label(Localization.Text("About Lizor"),theme.PageTitle);
             GUILayout.Label("Lizor "+Application.version,theme.Small); GUILayout.Space(16);
             WrappedLabel(Localization.Text("Cyan and White pets, independent previews, and explicit preset saving."),GUI.skin.label,sectionWidth); GUILayout.Space(12);
-            GUILayout.Label(Localization.Text("Developed by ErraticPu1se.")); GUILayout.Space(8);
+            GUILayout.Label(Localization.Text("Developed by Cris.")); GUILayout.Space(8);
             WrappedLabel(Localization.Text("Author QQ group: ")+AuthorQqGroup,GUI.skin.label,sectionWidth);
             if(theme.Button(Localization.Text(qqGroupCopied?"Group number copied":"Copy group number"),theme.Quiet,GUILayout.MaxWidth(220)))
             { GUIUtility.systemCopyBuffer=AuthorQqGroup; qqGroupCopied=true; }
@@ -133,7 +133,6 @@ namespace CyanPreview
             WrappedLabel(Localization.Text("Unofficial fan project. Rain World belongs to Videocult and Akupara Games."),theme.Small,sectionWidth);
             WrappedLabel(Localization.Text("Lizor source: Apache-2.0. Game assets are prepared locally from your installation."),theme.Small,sectionWidth);
             WrappedLabel(Localization.Text("Pixel font: Fusion Pixel (SIL OFL 1.1). Notices are included with the app."),theme.Small,sectionWidth);
-            if(theme.Button(Localization.Text("Licenses and attribution"),theme.Quiet)) Application.OpenURL("https://github.com/ErraticPu1se/cyan-lizor/blob/release/LICENSE");
             GUILayout.EndVertical(); if(columns) GUILayout.EndHorizontal();
             GUILayout.Space(24);
             if(theme.Button(Localization.Text("Back to pets"),GUILayout.MaxWidth(220))) { applicationSettings=false; pageScroll=Vector2.zero; }
@@ -299,15 +298,32 @@ namespace CyanPreview
             if(theme.Button(Localization.Text("Remove"),theme.Quiet,GUILayout.Width(80),GUILayout.Height(height))) RemoveActivePet(pet.key);
             GUILayout.EndHorizontal();
         }
+        Vector2 presetFilterScroll;
         void DrawPresetDrawer()
         {
             // The preset filter is independent of the species currently being previewed.
-            GUILayout.BeginHorizontal(); GUILayout.Label(Localization.Text("Filter"),GUILayout.Width(42));
+            string filterLabel=Localization.Text("Filter");
+            float filterLabelWidth=Mathf.Max(64,GUI.skin.label.CalcSize(new GUIContent(filterLabel)).x+12);
+            var row=GUILayoutUtility.GetRect(sidebarWidth,62,GUILayout.Width(sidebarWidth),GUILayout.Height(62));
+            GUI.Label(new Rect(row.x,row.y,filterLabelWidth,44),filterLabel);
             var filters=new string[LizardSpecies.AvailableIds.Length+1]; filters[0]="all"; Array.Copy(LizardSpecies.AvailableIds,0,filters,1,filters.Length-1);
-            foreach(var filter in filters)
-                if(theme.Button(filter=="all"?Localization.Text("All"):Localization.Text(LizardSpecies.Find(filter).DisplayName),presetFilter==filter?theme.Selected:GUI.skin.button))
-                { presetFilter=filter; highlightedPreset=null; }
-            GUILayout.EndHorizontal();
+            var labels=new string[filters.Length]; var widths=new float[filters.Length]; float total=0;
+            for(int i=0;i<filters.Length;i++)
+            {
+                labels[i]=filters[i]=="all"?Localization.Text("All"):Localization.Text(LizardSpecies.Find(filters[i]).DisplayName);
+                widths[i]=Mathf.Max(72,GUI.skin.button.CalcSize(new GUIContent(labels[i])).x+16); total+=widths[i]+4;
+            }
+            var viewport=new Rect(row.x+filterLabelWidth+4,row.y,Mathf.Max(64,row.width-filterLabelWidth-4),62);
+            presetFilterScroll=GUI.BeginScrollView(viewport,presetFilterScroll,new Rect(0,0,total,46),true,false,GUI.skin.horizontalScrollbar,GUIStyle.none);
+            float x=0;
+            for(int i=0;i<filters.Length;i++)
+            {
+                var style=presetFilter==filters[i]?theme.Selected:GUI.skin.button;
+                if(theme.Button(new Rect(x+2,2,widths[i],42),labels[i],style))
+                { presetFilter=filters[i]; highlightedPreset=null; }
+                x+=widths[i]+4;
+            }
+            GUI.EndScrollView();
             GUILayout.Space(8);
             bool any=false;
             if(presets!=null) foreach(var preset in presets.Data.pets)

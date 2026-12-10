@@ -27,6 +27,6 @@ namespace CyanPreview
         public override string[] ImpactSounds {get;} = new[]{"thuds1A","bassOnly","thuds1E"};
         public override string VoiceSound(int seed) => "LizardVoiceWhite"+"ABC"[(int)((uint)seed%3)];
         public override string AffectionSound(int seed) => "LizardLoveVoiceGen"+"AB"[(int)((uint)seed%2)];
-        internal override object CreateLizard(ReferenceContext context,int spawner,int seed) => LizardBodyFactory.Create(context,spawner,seed,true);
+        internal override object CreateLizard(ReferenceContext context,int spawner,int seed) => LizardBodyFactory.Create(context,spawner,seed,Id);
     }
 }

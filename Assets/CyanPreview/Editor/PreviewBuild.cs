@@ -19,7 +19,7 @@ namespace CyanPreview.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Preview.unity", true) };
             PlayerSettings.companyName = "ErraticPu1se";
             PlayerSettings.productName = "Lizor";
-            PlayerSettings.bundleVersion = "0.3.0-preview.1";
+            PlayerSettings.bundleVersion = "0.3.0";
             PlayerSettings.defaultScreenWidth = 1120;
             PlayerSettings.defaultScreenHeight = 840;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
@@ -154,6 +154,8 @@ namespace CyanPreview.Editor
                 CombatMovementChecks.Run(context);
                 BiteReadinessChecks.Run();
                 AggressionChecks.Run(context);
+                FightDistanceChecks.Run(context);
+                FearResponseChecks.Run();
                 GrappleChecks.Run(context);
                 GrappleEscapeChecks.Run(context);
                 ContactBiteChecks.Pursuit(context);
@@ -174,11 +176,15 @@ namespace CyanPreview.Editor
                 PolePostureChecks.Run(context);
                 ReflectionCacheChecks.Run();
                 WhiteSpeciesChecks.Run(context);
+                BlueSpeciesChecks.Run(context);
+                PredationChecks.Run(context);
                 CamouflageSelectionChecks.Run(context);
                 WhitePatienceChecks.Run();
                 CamouflageRecoveryChecks.Run(context);
                 TongueChecks.Run(context);
                 RenderOptimizationChecks.Run(context);
+                SpriteMeshBufferChecks.Run(context);
+                SharedWindowSnapshotChecks.Run();
                 InteractionUpgradeChecks.Run(context);
                 LandingRecoveryChecks.Run(context);
                 JumpEffectChecks.Run(context);

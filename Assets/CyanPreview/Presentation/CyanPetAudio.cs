@@ -50,7 +50,7 @@ namespace CyanPreview
                 charge = Source(); voice = Source(); bite=Source();
                 if(pet.Species.CanTongueFeed)
                 {
-                    string[] names={"lizCharge1D","lizSpit1A","Squish1A","Squish2I"};
+                    string[] names={"lizCharge1D",pet.Species.Tongue.ShotSound,"Squish1A","Squish2I"};
                     for(int i=0;i<names.Length;i++)
                         try { tongueClips[i]=context.LoadSound(names[i]); }
                         catch(System.IO.IOException e) { Debug.LogWarning(e.Message); }
@@ -198,7 +198,9 @@ namespace CyanPreview
             var intent = motion.Behavior.Intent;
             if (!motion.RivalTarget.HasValue && intent == PetIntent.Investigating && lastIntent != intent && !motion.Behavior.SoundInvestigation) Vocalize();
             lastIntent = intent;
-            if (!motion.RivalTarget.HasValue && intent == PetIntent.Idle && motion.State == PetMotionState.Crawling && (idleVoice -= seconds) <= 0) Vocalize();
+            // Count ordinary roaming too: active pets may rarely accumulate enough fully idle time.
+            bool calm=intent==PetIntent.Idle || intent==PetIntent.Roaming || intent==PetIntent.Settling;
+            if (!motion.RivalTarget.HasValue && calm && motion.State == PetMotionState.Crawling && (idleVoice -= seconds) <= 0) Vocalize();
             float intensity = 0;
             if (enabled && voice.isPlaying)
             {

@@ -130,14 +130,16 @@ namespace CyanPreview.Editor
                     }
                 // The production social/feeding/motion sequence must actually advance a grounded challenger.
                 challenger.Config.jumps=false;
+                Call(host,"AdvanceScuffles",.025f);
+                Check(challenger.Motion.AutonomousJumps,"Legacy preference disabled species pursuit propulsion");
                 var start=challenger.WorldPosition;
-                for(int i=0;i<100;i++)
+                // Stop before attack range: this fixture checks pursuit/food ownership, not dislodging bites.
+                for(int i=0;i<100 && Vector2.Distance(challenger.WorldPosition,carrier.WorldPosition)>200;i++)
                 {
                     Call(host,"AdvanceFeeding",.025f); Call(host,"AdvanceScuffles",.025f);
                     challenger.Advance(.025f,false);
                 }
                 Check(Vector2.Distance(challenger.WorldPosition,carrier.WorldPosition)<Vector2.Distance(start,carrier.WorldPosition)-20,"Automatic chase exposed a target without approaching it");
-                Check(challenger.Motion.AutonomousJumps,"Legacy preference disabled species pursuit propulsion");
                 settings.allowFighting=false; Call(host,"AdvanceScuffles",.025f); Call(host,"AdvanceFeeding",.025f);
                 Check(pets.All(p=>!p.Motion.RivalTarget.HasValue) && challenger.FollowingFood,"Fighting off did not restore peaceful food following");
                 settings.allowFighting=true; pairs.Clear(); Call(host,"AdvanceScuffles",.025f);

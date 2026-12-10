@@ -57,18 +57,10 @@ namespace CyanPreview.Editor
                 Call(app,"AddDraftPet");
                 var extra=(List<DesktopPetConfiguration>)Get(app,"extraPets");
                 Check(extra.Count==1 && extra[0].species=="white","White draft was not added");
-                Check(!(bool)Get(app,"fightingTestOpen"),"Debug section opens by default");
-                Check(!(bool)Call(app,"RequestScuffle",true,false),"Disabled fighting accepted a debug request");
                 Set(app,"allowFighting",true);
-                Check(!(bool)Call(app,"RequestScuffle",false,false) && !(bool)Call(app,"RequestScuffle",true,true),"Stopped/paused pets accepted a debug request");
-                Check((int)Get(app,"scuffleRequest")==0,"Blocked request changed command counter");
-                Set(app,"scuffleFirst","removed-pet"); Set(app,"scuffleSecond","removed-pet");
-                Check((bool)Call(app,"RequestScuffle",true,false),"Valid debug request rejected");
                 var testSettings=(DesktopSettings)Call(app,"DesktopConfiguration");
-                Check(testSettings.scuffleRequest==1 && testSettings.scuffleFirst!=testSettings.scuffleSecond
-                    && Array.Exists(testSettings.pets,p=>p.key==testSettings.scuffleFirst)
-                    && Array.Exists(testSettings.pets,p=>p.key==testSettings.scuffleSecond),"Fight selection/command missing from desktop settings");
-                Set(app,"scuffleRequest",0); Set(app,"allowFighting",false);
+                Check(testSettings.allowFighting && testSettings.scuffleRequest==0 && testSettings.scuffleFirst==null && testSettings.scuffleSecond==null,"Release panel emitted a fighting-test command");
+                Set(app,"allowFighting",false);
                 Check(primary.Species.Id=="cyan" && primary.Seed==9320,"Adding White replaced Cyan");
                 Call(app,"AddDraftPet");
                 Check(extra.Count==2 && extra[0].key!=extra[1].key,"Repeated appearance shares instance identity");
@@ -136,7 +128,7 @@ namespace CyanPreview.Editor
                 Check(File.ReadAllText(Path.Combine(directory,"pets.json"))==original,"Browsing/adding/removing overwrote saved presets");
                 var settings=(DesktopSettings)Call(app,"DesktopConfiguration");
                 Check(!settings.showAttentionLabels && settings.feedRequest==0 && settings.scuffleRequest==0,"Release configuration enables prototype controls");
-                Check(!(bool)Call(app,"RequestScuffle",true,false),"Single-pet roster accepted a test fight");
+
                 // Explicit saving can update the preview's preset without changing startup selection or live pets.
                 Call(app,"LoadPresetPreview",store.Data.selected);
                 var saveDraft=(PetPreset)Get(app,"addDraft"); saveDraft.name="New preview preset";

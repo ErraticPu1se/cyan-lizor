@@ -65,6 +65,7 @@ namespace CyanPreview
             // Ownership decisions run serially; a second mouth can never claim an already-held morsel.
             foreach(var p in pets)
             {
+                if(p.PredationBusy || p.HiddenForRespawn) continue;
                 var f=p.Feeding; var m=p.Motion; string key=p.Config.key;
                 if(AdvanceTongue(p,dt)) continue;
                 if(food.Holder==key && food.Owner==FoodOwner.Pet && m.State==PetMotionState.Grabbed)

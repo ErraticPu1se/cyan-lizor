@@ -7,6 +7,7 @@ namespace CyanPreview.Editor
         static void Check(bool condition,string message) { if(!condition) throw new Exception(message); }
         public static void Run()
         {
+            RivalDistance();
             var tune=new BiteTuning(25,0,90,1.4f,1,12,lungeChance:0);
             var bite=new PetBite(7,tune);
             // Holding closes the jaw; a long hold must not bank a ready next bite.
@@ -46,6 +47,38 @@ namespace CyanPreview.Editor
                 expectedHits=hits; expectedDelay=timed.CooldownTicks; expectedJaw=timed.Jaw;
             }
             Debug.Log("BITE_JAW_READINESS_HOLD_RELEASE_PAUSE_STUN_CADENCE_CHECK_PASSED");
+        }
+        static void RivalDistance()
+        {
+            foreach(string species in new[]{"cyan","white"})
+            {
+                var tuning=LizardSpecies.Find(species).Biting;
+                var bite=new PetBite(7,tuning);
+                foreach(float distance in new[]{500f,400f,257.5f,115f,257.5f,500f})
+                {
+                    bite.Advance(.025f,true,true,false,false,canLunge:false,rivalDistance:distance);
+                    Check(Mathf.Abs(bite.Jaw-Mathf.InverseLerp(400,115,distance))<.001f,"Rival jaw failed to follow approach/retreat distance: "+species);
+                }
+                for(int i=0;i<30;i++) bite.Advance(.025f,true,false,false,false,rivalDistance:100);
+                Check(bite.Jaw==0,"Occupied rival jaw opened: "+species);
+                bite.Advance(.025f,true,true,false,false,canLunge:false,rivalDistance:100);
+                int delay=species=="cyan"?12:15;
+                Check(bite.Jaw==1 && bite.CooldownTicks==delay,"Rival distance bypassed breed bite delay: "+species);
+                for(int i=1;i<delay;i++)
+                {
+                    bite.Advance(.025f,true,true,false,false,canLunge:false,rivalDistance:100);
+                    Check(!bite.JawReadyForBite,"Rival bite readied early: "+species);
+                }
+                bite.Advance(.025f,true,true,false,false,canLunge:false,rivalDistance:100);
+                Check(bite.JawReadyForBite,"Breed bite delay never completed: "+species);
+                foreach(float invalid in new[]{float.NaN,float.PositiveInfinity,-1f})
+                    bite.Advance(.025f,true,true,false,false,canLunge:false,rivalDistance:invalid);
+                bite.Advance(0,true,true,false,false,canLunge:false,rivalDistance:500);
+                Check(bite.Jaw==1 && bite.JawReadyForBite,"Invalid distance/pause changed rival readiness");
+                bite.ReceiveHit(); bite.Advance(.025f,true,true,false,false,canLunge:false,rivalDistance:100);
+                Check(bite.Jaw==0,"Rival distance reopened a stunned jaw");
+            }
+            Debug.Log("CYAN_WHITE_RIVAL_DISTANCE_AND_BREED_READINESS_CHECK_PASSED");
         }
     }
 }

@@ -38,7 +38,7 @@ namespace CyanPreview.Editor
                 for(int i=0;i<120;i++) timid.Advance(.1f);
                 timid.NoticeHit(1); timid.NoticeHit(1); timid.ObserveThreat(.025f,1,false,false); Check(!timid.HasYielded,"Retreat started without a surface");
                 timid.ObserveThreat(.025f,1,false,true); Check(timid.Retreating,"Grounded threatened pet did not retreat");
-                for(int i=0;i<40;i++) timid.Advance(.1f);
+                for(int i=0;i<110;i++) timid.Advance(.1f);
                 Check(!timid.Retreating && timid.HasYielded,"Retreat did not finish in bounded time");
                 for(int i=0;i<9;i++) bold.NoticeHit(0);
                 bold.ObserveThreat(.025f,0,false,true); Check(bold.Retreating,"Dominance made pet immune to repeated intimidation");

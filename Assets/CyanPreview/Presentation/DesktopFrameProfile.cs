@@ -8,10 +8,10 @@ namespace CyanPreview
     // Opt-in timing only; normal builds do not collect or log frame timings.
     public static class DesktopFrameProfile
     {
-        public enum Stage { Windows, Motion, Effects, Draw, Mesh, Bounds, Buffers, Camera, Readback, Pack, Present, Frame }
+        public enum Stage { Windows, Social, Contacts, Motion, Effects, Draw, Mesh, Bounds, Buffers, Camera, Readback, Pack, Present, Frame, Count }
         public static readonly bool Enabled = Environment.GetEnvironmentVariable("CYAN_DESKTOP_PROFILE") == "1";
-        static readonly long[] ticks = new long[12];
-        static readonly int[] calls = new int[12];
+        static readonly long[] ticks = new long[(int)Stage.Count];
+        static readonly int[] calls = new int[(int)Stage.Count];
         static long started = Stopwatch.GetTimestamp(), pixelCount;
         static readonly double[] intervals=new double[1024];
         static int intervalCount;
@@ -39,8 +39,10 @@ namespace CyanPreview
             var text = new StringBuilder("DESKTOP_PROFILE frames=" + frames + " fps=" + (frames / seconds).ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
             for (int i = 0; i < ticks.Length; i++)
             {
-                double ms = calls[i] == 0 ? 0 : ticks[i] * 1000.0 / Stopwatch.Frequency / calls[i];
-                text.Append(" ").Append((Stage)i).Append("Ms=").Append(ms.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+                double totalMs = ticks[i] * 1000.0 / Stopwatch.Frequency;
+                text.Append(" ").Append((Stage)i).Append("CallMs=").Append(calls[i]==0?"NA":(totalMs/calls[i]).ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+                text.Append(" ").Append((Stage)i).Append("FrameMs=").Append(calls[i]==0?"NA":(totalMs/frames).ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+                text.Append(" ").Append((Stage)i).Append("Calls=").Append(calls[i]);
                 ticks[i] = 0; calls[i] = 0;
             }
             if(intervalCount>0)

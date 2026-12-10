@@ -15,6 +15,7 @@ namespace CyanPreview.Editor
             {
                 Run(context); AggressionChecks.Run(context); GrappleChecks.Run(context); GrappleEscapeChecks.Run(context); ContactBiteChecks.Run(context); CombatApproachChecks.Run(context); ContactBiteChecks.Pursuit(context);
                 MultiplePetChecks.CarrierCompetition(context);
+                FightDistanceChecks.Run(context);
             }
             Debug.Log("COMBAT_MOVEMENT_VERIFICATION_PASSED");
         }
@@ -23,7 +24,7 @@ namespace CyanPreview.Editor
             UiRevisionChecks.Run(); ReleasePanelChecks.Verify();
             Verify(); Capture();
             var report=UnityEditor.BuildPipeline.BuildPlayer(new[]{"Assets/Scenes/Preview.unity"},
-                "Builds/CombatMovement6/Lizor.exe",UnityEditor.BuildTarget.StandaloneWindows64,UnityEditor.BuildOptions.None);
+                "Builds/CombatMovement8/Lizor.exe",UnityEditor.BuildTarget.StandaloneWindows64,UnityEditor.BuildOptions.None);
             Check(report.summary.result==UnityEditor.Build.Reporting.BuildResult.Succeeded,"Combat preview build failed");
             Debug.Log("COMBAT_PLAYER_BUILD_PASSED");
         }

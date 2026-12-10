@@ -12,7 +12,7 @@ namespace CyanPreview
             for (int i = 0; i < 4; i++)
             {
                 var shoulder = (Vector2)Get(chunks[i < 2 ? 0 : 2], "pos");
-                bool flying = State == PetMotionState.Airborne || CombatStunned || Grappling;
+                bool flying = State == PetMotionState.Airborne || CombatStunned || (Grappling && !CarryingPrey);
                 float reach = (float)Get(((Array)Get(graphics, "limbs")).GetValue(i), "jointDist");
                 // LizardLimb releases a grip when the shoulder passes it and the
                 // limb reaches its limit; its partner's grip delays the next step.

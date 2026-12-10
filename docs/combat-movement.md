@@ -4,7 +4,105 @@ Rival attacks remain non-injuring. The second preview adds sustained grappling,
 separates aggression from incidental bites, and removes the eight-second fight
 cutoff. It does not add HP damage, den healing, or new species relationships.
 
-## Lively hold with later escapes (CombatMovement6, current)
+## Fear and panel update (FearAndPanel1, current)
+
+Species avoidance is gradual and uses distance, pursuit, nervousness and bravery.
+It persists until 0.75 seconds of safe separation, rather than the ordinary
+defeated-rival ten-second timeout. Routes retain safe destinations and sample
+surface movement to avoid first approaching the threat. See [Blue species](blue-lizard.md).
+The release panel no longer exposes fighting-test controls or sends test requests;
+internal combat fixtures remain available. The credit is now Cris, and preset
+species filters use a fixed label beside a horizontal scroll area with full names.
+Full `PreviewBuild.Verify` and the Windows build passed (`Logs/fear-panel-full.log`,
+`Logs/fear-panel-build.log`). Review player: `Builds/FearAndPanel1/Lizor.exe`.
+Focused release-panel checks also passed (`Logs/fear-panel-ui.log`). In the
+Windows player, the English filter label stayed on one line, dragging the bar
+revealed the full Blue button, and selecting it filtered the preset list.
+Settings showed the Cris credit and no fighting-test controls. The controlled
+predation player check retained Blue's identity and respawned it 10.009 seconds
+after hiding; this validates the lifecycle, not the subjective feel of free roaming.
+
+## Fight distance and escape (CombatMovement8)
+
+Automatic ordinary rivalry begins within either pet's individual radius:
+`BodyLength * displayScale * (3 + 3 * aggression + bravery)`. Body length is the
+initial head/torso chunk-chain length plus end radii, excluding the tail. Neutral
+traits give five lengths; extremes give three to seven. This replaces species
+sight range as the ordinary fight trigger. Manual tests and food-carrier pursuit
+retain their explicit initiation paths, but cannot bypass a pair's cooldown or
+separation requirement.
+
+The pressure-based yield decision is unchanged. The loser now aims beyond the
+larger starting radius plus one larger-pet body length. The winner stops attacks
+and pursuit. Retreat uses surface-valid destinations, tries alternate directions
+when its route stalls for a second, and ends on adequate separation or a
+ten-second timeout. Destination selection includes extra arrival tolerance so
+normal movement stopping distance does not leave the loser just inside the exit
+threshold. This uses existing surface routing, not a new global pathfinder.
+
+After an encounter ends, the pair must complete eight seconds of cooldown and
+have separated beyond the escape threshold before another encounter can start.
+Separation may happen during cooldown. A trapped pair remains protected even
+after the timer expires, including against incidental contact bites; unrelated
+pairs retain their own state. Pause freezes retreat, cooldown and separation
+tracking. Removing/rebuilding pets clears encounters as before.
+
+`LizardSpecies.FearOf(otherSpeciesId)` is consumed independently of the seeded
+personality. Positive fear selects avoidance before ordinary attacks, even for
+a dominant pet. The larger fear value adds that fraction of a body length to
+the escape buffer. Zero fear retains ordinary rivalry. The relationship values
+and species-specific bite parameters are owned by the parallel species work.
+
+Verification on 2026-12-09: focused distance/escape checks, the full
+`PreviewBuild.Verify` suite, combat/UI checks, rendered capture and Windows
+build passed. Logs: `Builds/Checks/fight-distance-focused.log`,
+`fight-distance-full.log`, and `fight-distance-preview.log`. The movement
+fixture escaped to 245.0 world units against a required 239.5; separate checks
+cover 3/5/7-length personality limits, mixed display sizes, radius boundaries,
+pause, frame cadence, blocked-route replanning, retreat timeout, eight-second
+rest, separation gating, and neutral/positive species fear. Existing tongue,
+feeding, grapple and temperament checks passed in the full suite.
+
+Review `Builds/CombatMovement8/Lizor.exe`. The rendered fight/retreat sequence
+was visually inspected. A 20-second muted two-pet player smoke test reached
+`DESKTOP_OVERLAY_READY pets=2` without exceptions and closed afterward
+(`fight-distance-player.log`). Interactive combat feel remains unverified;
+species definitions and species-specific blue coverage belong to the parallel
+species task.
+
+## Species jaw behavior (CombatMovement7)
+
+Rival approach now uses the installed v1.11.8 game's distance-based jaw opening:
+closed at 400 local units, fully open at 115 for both current species. Distance
+is measured head-to-head in the attacker's scale. This replaces the desktop's
+fixed opening ramp for active rivals; incidental contact bites retain their
+separate readiness path. Crouch, lunge, occupied mouth and stun retain priority.
+
+Cyan and White share this jaw rule in the original game. Their bite delays remain
+12 and 15 ticks respectively, and their existing breed-specific lunge speed,
+range, preparation and cooldown settings remain. The actual `Lizard.Act` lunge
+exit sets recovery to 40 ticks; its breed fields of 10/20 are not used there.
+
+Tongue shots remain cancelled during rival fights, as requested. Inspection of
+`LizardAI.AggressiveBehavior` and `Lizard.Act` found that fighting may request a
+tongue animation, but the firing path cancels outside Hunt (except the game's
+special locust-deterrent/safari paths). White's food/cursor tongue remains a
+separate desktop interaction. No rival tongue grab was added.
+
+Verification on 2026-12-09: full `PreviewBuild.Verify`, focused combat/UI checks,
+rendered capture and Windows build passed (`Builds/Checks/species-combat-full.log`
+and `species-combat-preview.log`). New checks cover approach/retreat jaw distance,
+12/15-tick readiness, occupied/stunned mouths, invalid inputs, scale conversion,
+and cancelling/restarting White's cursor tongue around a rival encounter. The
+carrier pursuit fixture now stops outside attack range so a legitimate bite
+cannot invalidate its food-following assertions.
+
+Review `Builds/CombatMovement7/Lizor.exe`. The rendered fight sheet was inspected;
+a separate 20-second, muted two-pet player smoke test reached
+`DESKTOP_OVERLAY_READY pets=2` without exceptions and was closed afterward
+(`species-combat-player.log`). Interactive combat feel remains unverified.
+
+## Lively hold with later escapes (CombatMovement6)
 
 Review `Builds/CombatMovement6/Lizor.exe`. This restores the continuous,
 phase-offset holder/captive body waves from `fighting refine1`, including the

@@ -197,7 +197,7 @@ namespace CyanPreview
                 var p=pets[i];
                 if(Array.Exists(roster,c=>c.key==p.Config.key && c.species==p.Pet.Species.Id)) continue;
                 foodView.Show(false,Vector2.zero); food.Remove(p.Config.key,Clamp(p.WorldMouth));
-                if(pointerPet==p) CancelPointer(); ClearGrapples(); p.Dispose(); pets.RemoveAt(i); scuffles.Clear();
+                if(pointerPet==p) CancelPointer(); CancelPredations(); ClearGrapples(); p.Dispose(); pets.RemoveAt(i); scuffles.Clear();
             }
             foreach(var config in roster)
             {
@@ -211,7 +211,7 @@ namespace CyanPreview
                 else if(displayChanged || p.Config.id!=config.id || p.Config.scale!=config.scale)
                 {
                     foodView.Show(false,Vector2.zero); food.Remove(p.Config.key,Clamp(p.WorldMouth));
-                    if(pointerPet==p) CancelPointer(); ClearGrapples(); p.Rebuild(config,Bounds,Clamp(p.WorldPosition)); scuffles.Clear();
+                    if(pointerPet==p) CancelPointer(); CancelPredations(); ClearGrapples(); p.Rebuild(config,Bounds,Clamp(p.WorldPosition)); scuffles.Clear();
                 }
                 p.Configure(config,settings.paused,settings.muteAll);
             }
@@ -224,12 +224,25 @@ namespace CyanPreview
         DesktopPet NearestPet(Vector2 point)
         {
             DesktopPet best=null; float distance=float.MaxValue;
-            foreach(var p in pets) if(!p.Feeding.Active && !p.FollowingFood && !p.Motion.RivalTarget.HasValue && p.Config.clickToExplore)
+            foreach(var p in pets) if(!p.PredationBusy && !p.HiddenForRespawn && !p.Feeding.Active && !p.FollowingFood && !p.Motion.RivalTarget.HasValue && p.Config.clickToExplore)
             { float d=(p.WorldPosition-point).sqrMagnitude; if(d<distance) { best=p; distance=d; } }
             return best;
         }
         bool HitFood(Vector2 point) => food.Available && (food.Position-point).sqrMagnitude<=18*18;
-        void RefreshWindows() { foreach(var p in pets) p.RefreshWindows(native.Snapshot(p.Config.scale)); }
+        readonly System.Collections.Generic.List<DesktopWindow> windowSnapshot = new System.Collections.Generic.List<DesktopWindow>();
+        void RefreshWindows()
+        {
+            using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Windows))
+            {
+                var screen = native.SnapshotScreen();
+                foreach(var p in pets)
+                {
+                    WindowsDesktop.TransformSnapshot(screen,native.WorkArea,p.Config.scale,windowSnapshot);
+                    // DesktopSurfaces copies the values before this scratch list is reused.
+                    p.RefreshWindows(windowSnapshot);
+                }
+            }
+        }
         void CancelPointer()
         {
             pointerPet?.Input.Cancel(); pointerPet=null; foodPressed=buttonHeld=false;
@@ -238,6 +251,11 @@ namespace CyanPreview
         void Update()
         {
             if(!ready || menuOpen) return;
+            using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Frame)) UpdateDesktop();
+            DesktopFrameProfile.EndFrame();
+        }
+        void UpdateDesktop()
+        {
             try
             {
                 if(!native.InputHealthy) throw new InvalidOperationException("Desktop mouse input stopped unexpectedly.");
@@ -251,9 +269,9 @@ namespace CyanPreview
                     bool vocalize=next.vocalizeRequest!=settings.vocalizeRequest;
                     bool feed=next.feedRequest!=settings.feedRequest, cancel=next.cancelFeedRequest!=settings.cancelFeedRequest;
                     if(next.paused!=settings.paused) { CancelPointer(); native.ClearButtonEvents(); }
-                    settings=next; bool resized=native.RefreshWorkArea();
+                    settings=next; if(!settings.allowFighting) CancelPredations(); bool resized=native.RefreshWorkArea();
                     if(resized) Screen.SetResolution((int)native.WorkArea.width,(int)native.WorkArea.height,FullScreenMode.Windowed);
-                    SyncPets(resized); ProcessScuffleRequest();
+                    SyncPets(resized);
                     if(cancel) CancelFeeding(); else if(feed && !settings.paused) BeginFeeding();
                     if(vocalize && !settings.paused && pets.Count>0)
                         (pets.Find(p=>p.Config.key==settings.vocalizePetKey)??pets[0]).Audio?.Vocalize();
@@ -261,7 +279,7 @@ namespace CyanPreview
                 diagnostics.LabelsVisible=settings.showAttentionLabels;
                 if(settings.paused) { native.PublishHitSnapshot(DesktopHitSnapshot.Empty); AdvanceScuffles(0); native.ClearButtonEvents(); native.SetClickThrough(true); RefreshWindows(); DrawFrame(0,true); return; }
                 var point=World(native.Cursor);
-                foreach(var p in pets) if(!p.Feeding.Frozen) p.Motion.ObserveCursor(p.Local(point));
+                foreach(var p in pets) if(!p.Feeding.Frozen && !p.HiddenForRespawn && !p.PredationBusy) p.Motion.ObserveCursor(p.Local(point));
                 if(food.Owner==FoodOwner.Placing) { PlaceFoodInput(point); RefreshWindows(); DrawFrame(dt,false); return; }
                 if(native.TryReadMenuRequest(out var menuPoint))
                 {
@@ -337,12 +355,14 @@ namespace CyanPreview
             while(simulationRemainder+.000001f>=.025f)
             {
                 simulationRemainder-=.025f;
-                AdvanceFeeding(.025f); diagnostics?.Record("after-feeding",pets,food);
-                AdvanceScuffles(.025f); PrepareGrapples(); diagnostics?.Record("after-social",pets,food);
-                socialPerception.Advance(pets,false,.025f);
+                AdvancePredations(.025f); AdvanceFeeding(.025f); diagnostics?.Record("after-feeding",pets,food);
+                using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Social))
+                { AdvanceScuffles(.025f); PrepareGrapples(); socialPerception.Advance(pets,false,.025f); }
+                diagnostics?.Record("after-social",pets,food);
                 foreach(var p in pets) { motionDiagnostics?.Observe(p); p.Advance(.025f,false,false); }
                 diagnostics?.Record("before-contacts",pets,food);
-                ResolvePetContacts(.025f); SolveGrapples();
+                using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Contacts))
+                { ResolvePetContacts(.025f); SolveGrapples(); }
                 diagnostics?.Record("after-contacts",pets,food);
             }
         }
@@ -351,7 +371,7 @@ namespace CyanPreview
             if(!paused) SimulatePets(dt);
             foreach(var p in pets) { if(!paused) p.UpdateCamouflage(dt,native); p.Draw(Mathf.Clamp01(simulationRemainder/.025f)); }
             diagnostics?.Record("after-motion",pets,food);
-            RefreshFoodVisual(); PublishFeedingStatus(); desktopRenderer.Render(native.WorkArea,1); PublishPointerSnapshot(); DesktopFrameProfile.EndFrame();
+            RefreshFoodVisual(); PublishFeedingStatus(); desktopRenderer.Render(native.WorkArea,1); PublishPointerSnapshot();
         }
         void OnDestroy()
         {

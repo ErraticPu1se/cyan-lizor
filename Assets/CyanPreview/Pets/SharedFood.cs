@@ -39,28 +39,36 @@ namespace CyanPreview
         public float Tension { get; private set; }
         public bool Active => Phase==ScufflePhase.Approaching || Phase==ScufflePhase.Posture;
         float remaining;
+        public bool NeedsSeparation { get; private set; }
+        public bool WaitingForSeparation => Phase==ScufflePhase.Cooldown && remaining<=0 && NeedsSeparation;
         public string Outcome { get; private set; }
+        public string HunterKey { get; set; }
         public bool TryStartManual()
         {
-            if(Active || Phase==ScufflePhase.Cooldown) return false;
-            Phase=ScufflePhase.Approaching; remaining=20; Tension=1; Outcome=null; return true;
+            if(Active || Phase==ScufflePhase.Cooldown || NeedsSeparation) return false;
+            Phase=ScufflePhase.Approaching; remaining=20; Tension=1; Outcome=null; HunterKey=null; return true;
         }
-        public void Interrupt() { Phase=ScufflePhase.Cooldown; remaining=8; Tension=0; }
-        public void Advance(float seconds,bool allowed,bool eligible,float distance,bool competing,float aggression,float dominanceDifference,bool carrierCompetition=false,bool rivalVisible=false)
+        public void Interrupt() { Phase=ScufflePhase.Cooldown; remaining=8; Tension=0; NeedsSeparation=true; HunterKey=null; }
+        public void Advance(float seconds,bool allowed,bool eligible,float distance,bool competing,float aggression,float dominanceDifference,bool carrierCompetition=false,float startRange=160,float separationRange=200,bool withdrawing=false)
         {
             bool validTime=!float.IsNaN(seconds) && !float.IsInfinity(seconds) && seconds>0;
             float dt=validTime?Mathf.Min(seconds,.1f):0;
             // Rest time elapses even when a pet is unavailable; pause supplies zero time.
-            if(Phase==ScufflePhase.Cooldown) { remaining-=dt; if(remaining<=0) Phase=ScufflePhase.Calm; return; }
+            if(Phase==ScufflePhase.Cooldown)
+            {
+                if(validTime && distance>=separationRange) NeedsSeparation=false;
+                remaining=Mathf.Max(0,remaining-dt);
+                if(remaining<=0 && !NeedsSeparation) Phase=ScufflePhase.Calm;
+                return;
+            }
             if(!allowed || !eligible) { if(Active) Interrupt(); else Tension=0; return; }
             if(!validTime) return;
             if(Phase==ScufflePhase.Calm)
             {
-                // Allow fighting makes observed pets rivals. Personality still controls
-                // attack choices and withdrawal, rather than delaying recognition.
-                if(carrierCompetition || rivalVisible || distance<160) TryStartManual();
+                if(carrierCompetition || distance<=startRange) TryStartManual();
                 return;
             }
+            if(withdrawing) return;
             if(distance<=90)
             {
                 remaining=20; Phase=ScufflePhase.Posture;

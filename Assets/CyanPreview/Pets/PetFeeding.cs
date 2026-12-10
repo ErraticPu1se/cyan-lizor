@@ -43,6 +43,12 @@ namespace CyanPreview
         }
         // Reset is used only when the host also rebuilds motion (display/size change or disposal).
         public void Cancel() { Change(FeedingStage.None); }
+        public bool BeginCarrying(Vector2 head,Rect area,float petLength)
+        {
+            if(Active || !Valid(area) || !Finite(head.x) || !Finite(head.y) || !Finite(petLength) || petLength<=0) return false;
+            float distance=Mathf.Max(520,petLength*3); if(!Finite(distance)) return false;
+            bounds=area; DenDistance=distance; CatchAtMouth(head); return true;
+        }
         public void CatchAtMouth(Vector2 head)
         {
             Entrance=new Vector2(Mathf.Clamp(head.x,bounds.xMin+60,bounds.xMax-60),bounds.yMin+14);

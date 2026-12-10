@@ -55,8 +55,8 @@ namespace CyanPreview
                     var supportForce = Vector2.ClampMagnitude(support + inward * clearance - p, 6) * .18f;
                     // A caught lizard can be pulled away from its resting plane.
                     // Retain a little support, but let the connected bodies bend and swing.
-                    if(Grappling) { supportForce*=.2f; resting=false; }
-                    v *= Grappling?.88f:Recovery.VelocityRetention;
+                    if(Grappling && !CarryingPrey) { supportForce*=.2f; resting=false; }
+                    v *= Grappling && !CarryingPrey?.88f:Recovery.VelocityRetention;
                     v += supportForce;
                     if(poleGrip.HasValue && !resting) v+=Vector2.down*(1-Mathf.Clamp01(GripCount/2f))*.3f;
                     if(motionSample!=null) { motionSample.normal[i]=inward; motionSample.support[i]=supportForce; }
@@ -81,14 +81,14 @@ namespace CyanPreview
                             else turnDirection = Mathf.Sign(angle);
                             var bending = (Vector2)(Quaternion.Euler(0, 0, Mathf.Clamp(angle, -18, 18)) * forward);
                             var middle = (Vector2)Get(chunks[1], "pos");
-                            if (i == 0) v += (middle + bending * 17 - p) * .65f;
-                            if (i == 2) v += (middle - bending * 17 - p) * .35f;
+                            if (i == 0) v += (middle + bending * bodySpacing - p) * .65f;
+                            if (i == 2) v += (middle - bending * bodySpacing - p) * .35f;
                         }
                         float alignment = 1;
                         if (i == 1)
                         {
                             var leadTarget = target;
-                            target += (Position - target).normalized * 17;
+                            target += (Position - target).normalized * bodySpacing;
                             if (Behavior.Intent == PetIntent.Investigating)
                                 alignment = Mathf.Lerp(.5f, 1, (Vector2.Dot((leadTarget - p).normalized, (target - p).normalized) + 1) * .5f);
                         }

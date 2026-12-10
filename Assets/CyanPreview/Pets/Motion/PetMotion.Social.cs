@@ -11,6 +11,17 @@ namespace CyanPreview
         public bool ContactJaw { get; set; }
         public bool Grappling { get; set; }
         public bool HoldingRival { get; set; }
+        public bool CarryingPrey { get; set; }
+        public void RespawnFalling(Vector2 position)
+        {
+            Grappling=HoldingRival=CarryingPrey=false;
+            RivalTarget=null; RivalJaw=0; ContactJaw=RivalPursuingCarrier=RivalStance=RivalPreparing=RivalLunging=RivalPropelling=RivalRecovering=RivalBiting=false;
+            combatStun=0; Behavior.TaskTarget=null; Behavior.TaskRunSpeed=null; Behavior.HoldPosition=false;
+            ShiftWithSurface(position-Position); Behavior.Rest();
+            for(int i=0;i<planted.Length;i++) planted[i]=seeking[i]=false;
+            foreach(var chunk in chunks) Set(chunk,"vel",Vector2.down*2);
+            propelled=false; flightTicks=0; ChangeState(PetMotionState.Airborne);
+        }
         public bool HeldByRival => Grappling && !HoldingRival;
         public int BodyCount => chunks.Length;
         public Vector2 BodyPosition(int index) => (Vector2)Get(chunks[index],"pos");

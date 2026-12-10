@@ -11,7 +11,7 @@ namespace CyanPreview
         {
             public string key,name,motion,intent,feeding,contacts,rival;
             public string socialLook;
-            public bool socialAligned;
+            public bool socialAligned,hidden;
             public int targetChunk=-1;
             public bool hold,hasTarget,hasDrive,threat,lunge,recovering;
             public Vector2 position,velocity,target,drive,frameDelta;
@@ -82,7 +82,7 @@ namespace CyanPreview
                 if(chunk>=0) contacts+=(contacts.Length==0?"":",")+other.Config.key+":"+chunk;
             }
             return new PetSample {key=p.Config.key,name=p.Config.name,motion=m.State.ToString(),intent=m.Behavior.Intent.ToString(),
-                socialAligned=m.SocialHeadAligned,
+                socialAligned=m.SocialHeadAligned,hidden=p.HiddenForRespawn,
                 socialLook=m.SocialGaze.HasValue && m.GazeTarget==m.SocialGaze.Value ? m.Behavior.Social.SourceName+" ("+m.Behavior.Social.Cue+")" : null,
                 feeding=p.Feeding.Stage.ToString(),contacts=contacts,rival=rival,targetChunk=targetChunk,hold=m.Behavior.HoldPosition,hasTarget=target.HasValue,
                 bodyPositions=positions,bodyVelocities=velocities,hasDrive=drive.HasValue,position=p.WorldPosition,velocity=m.BodyVelocity(0)*p.Config.scale,
@@ -134,7 +134,7 @@ namespace CyanPreview
             var live=new HashSet<string>(); var placed=new List<Rect>();
             foreach(var p in pets)
             {
-                live.Add(p.key);
+                if(p.hidden) { if(labels.TryGetValue(p.key,out var hiddenLabel)) hiddenLabel.gameObject.SetActive(false); continue; } live.Add(p.key);
                 if(!labels.TryGetValue(p.key,out var label))
                 {
                     var obj=new GameObject("Diagnostic "+p.key); obj.transform.SetParent(parent,false);

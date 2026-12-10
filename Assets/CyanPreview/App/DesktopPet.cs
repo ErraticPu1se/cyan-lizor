@@ -40,6 +40,11 @@ namespace CyanPreview
         public readonly PetFeeding Feeding=new PetFeeding();
         public int FoodRevision=-1;
         public bool FollowingFood;
+        public bool PredationBusy { get; set; }
+        public bool PredationFrozen { get; set; }
+        public bool HiddenForRespawn { get; private set; }
+        public float PredationCooldown { get; set; }
+        public void SetRespawnHidden(bool hidden) { HiddenForRespawn=hidden; Root.SetActive(!hidden); }
         public float Attention;
         public PetCamouflage Camouflage {get;private set;}
         public PetTongue Tongue {get;private set;}
@@ -50,7 +55,7 @@ namespace CyanPreview
         public Vector2 WorldPosition => Motion.Position*Config.scale;
         public Vector2 WorldMouth => Motion.MouthPosition*Config.scale;
         public Vector2 Local(Vector2 world) => world/Config.scale;
-        public bool Contains(Vector2 world) => !Feeding.Frozen && Motion.Contains(Local(world));
+        public bool Contains(Vector2 world) => !HiddenForRespawn && !PredationBusy && !Feeding.Frozen && Motion.Contains(Local(world));
         public DesktopPet(ReferenceContext context,Transform parent,DesktopPetConfiguration config,Rect worldBounds,int order)
         {
             this.context=context; Config=config; Root=new GameObject("Desktop pet "+config.key); Root.transform.SetParent(parent,false);
@@ -61,11 +66,12 @@ namespace CyanPreview
         public void Rebuild(DesktopPetConfiguration config,Rect worldBounds,Vector2? worldPosition)
         {
             Input?.Cancel(); Audio?.Dispose(); Effects?.Dispose(); Feeding.Cancel(); Config=config;
+            PredationBusy=PredationFrozen=false; PredationCooldown=0; SetRespawnHidden(false);
             Root.transform.localScale=Vector3.one*config.scale;
             Surfaces=new DesktopSurfaces(new Rect(worldBounds.position/config.scale,worldBounds.size/config.scale),Pet.Species.Movement) {Mode=config.climbingMode};
             Den=new DenRouteSurfaces(Surfaces,Surfaces.Bounds);
             Pet.Generate(config.id); Pet.Pose(0,.7f);
-            Conflict=new PetConflictResponse(Pet.Personality.Dominance,Pet.Personality.Nervous);
+            Conflict=new PetConflictResponse(Pet.Personality.Dominance,Pet.Personality.Nervous,Pet.Personality.Bravery);
             Bite=new PetBite(Pet.Seed ^ Config.key.GetHashCode(),Pet.Species.Biting,Pet.Personality.Aggression);
             Motion=new PetMotion(Pet,Den) {Roam=config.roam,AutonomousJumps=Pet.Species.Movement.CanPropel};
             if(worldPosition.HasValue) { var p=Surfaces.Nearest(Local(worldPosition.Value),out var n)+n*14; Motion.ShiftWithSurface(p-Motion.Position); }
@@ -74,7 +80,7 @@ namespace CyanPreview
             try { Audio=new CyanPetAudio(Root.transform,context,Motion,Effects,Pet) {Enabled=config.sound}; }
             catch(Exception e) { Audio=null; Debug.LogWarning("Pet audio unavailable: "+e.Message); }
             AfterFlickTarget=PendingTongueClick=null; TongueTurnTime=0;
-            Tongue=Pet.Species.CanTongueFeed?new PetTongue():null;
+            Tongue=Pet.Species.CanTongueFeed?new PetTongue(Pet.Species.Tongue):null;
             if(Tongue!=null) Tongue.Sound+=stage=>Audio?.TongueSound(stage,Tongue.Curious);
             FoodRevision=-1; FollowingFood=false;
             Camouflage=Pet.Species.CanCamouflage?new PetCamouflage():null;
@@ -87,24 +93,25 @@ namespace CyanPreview
         }
         public void RefreshWindows(IEnumerable<DesktopWindow> snapshot)
         {
-            if(Den.Active) { Surfaces.UpdateWindows(snapshot); return; }
+            if(Den.Active || HiddenForRespawn) { Surfaces.UpdateWindows(snapshot); return; }
             var delta=Surfaces.UpdateWindows(snapshot,Motion.Position,Motion.State==PetMotionState.Crawling&&Motion.GripCount>0&&!Input.CapturesPointer);
             if(Surfaces.SupportLost) Motion.ReleaseSupport();
             else if(delta.sqrMagnitude>0) { Motion.Behavior.Rest(); Motion.ShiftWithSurface(delta,false); }
         }
         public void Advance(float dt,bool paused,bool draw=true)
         {
+            if(HiddenForRespawn) return;
             if(!paused)
             {
                 Audio?.Advance(dt);
-                using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Motion)) if(!Feeding.Frozen) Motion.Advance(dt);
+                using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Motion)) if(!Feeding.Frozen && !PredationFrozen) Motion.Advance(dt);
                 using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Effects)) Effects.Advance(dt);
             }
             if(draw) Draw();
         }
         public void UpdateCamouflage(float dt,WindowsDesktop desktop)
         {
-            if(Camouflage==null) return;
+            if(Camouflage==null || HiddenForRespawn) return;
             bool idle=Motion.State==PetMotionState.Crawling && Motion.Behavior.Intent==PetIntent.Idle
                 && !Input.CapturesPointer && !Feeding.Active && !Motion.RivalTarget.HasValue;
             if(Camouflage.Advance(dt,idle,Motion.BodyPosition(1)))
@@ -118,6 +125,7 @@ namespace CyanPreview
         }
         public void Draw(float? interpolation=null)
         {
+            if(HiddenForRespawn) return;
             TongueGraphics.Apply(Pet,Tongue);
             using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Draw)) Pet.Draw(interpolation??Motion.Interpolation);
             using(DesktopFrameProfile.Measure(DesktopFrameProfile.Stage.Mesh)) View.Refresh(Pet);
